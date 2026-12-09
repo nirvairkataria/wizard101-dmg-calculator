@@ -762,3 +762,25 @@ export function applyReconcile(state: BattleState, castId: string, mods: Reconci
     log: [...state.log, { round: state.round, text: `Reconciled ${note}`, ...(dDmg ? { damage: dDmg } : {}), ...(dHeal ? { heal: dHeal } : {}) }],
   };
 }
+
+/**
+ * Set the damage a cast actually did (the number seen in game), e.g. after a spell with a damage
+ * range. Only the instant damage changes; the board, crit and any DoT stay as cast.
+ */
+export function setCastDamage(state: BattleState, castId: string, damage: number): BattleState {
+  const rec = state.casts.find((c) => c.id === castId);
+  if (!rec) return state;
+  const actual = Math.max(0, Math.round(damage));
+  const dDmg = actual - rec.damage;
+  if (!dDmg) return state;
+  const note = `R${rec.round} ${rec.name}: ${fmt(Math.floor(rec.damage))} → ${fmt(actual)}`;
+  const fid = rec.foe ?? state.focus;
+  const foeDamage = fid ? { ...(state.foeDamage ?? {}), [fid]: damageOn(state, fid) + dDmg } : state.foeDamage;
+  return {
+    ...state,
+    foeDamage,
+    damageDealt: state.damageDealt + dDmg,
+    casts: state.casts.map((c) => (c.id === castId ? { ...c, damage: actual, reconciled: (c.reconciled ? c.reconciled + '; ' : '') + 'confirmed ' + note } : c)),
+    log: [...state.log, { round: state.round, text: `Confirmed ${note}`, damage: dDmg }],
+  };
+}

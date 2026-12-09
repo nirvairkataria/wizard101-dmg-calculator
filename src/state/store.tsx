@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
-import { addManualEffect, applyReconcile, damageOn, emptyBattle, newUid, nextRound, refocus, removeEffect, removeFoeFromBattle, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
+import { addManualEffect, applyReconcile, damageOn, emptyBattle, newUid, nextRound, refocus, removeEffect, removeFoeFromBattle, setCastDamage, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
 import { defaultEnemy, defaultPlayer, defaultSettings } from '../engine/defaults';
 import { effectSide } from '../engine/gambit';
 import type { BuffInstance, BuffPreset, EnemyStats, Foe, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef } from '../engine/types';
@@ -15,7 +15,8 @@ export interface SpellDraft {
   school: SpellDef['school'];
   isX: boolean;
   pips: number;
-  hits: { school: SpellDef['school']; min: number; max: number; base: number; all?: boolean }[];
+  /** min–max is the card's damage range (equal when fixed); base is the value the calculator uses. */
+  hits: { school: SpellDef['school']; min: number; max: number; base: number; all?: boolean; range?: boolean }[];
   dotTotal: number;
   dotRounds: number;
   /** The DoT lands on every enemy (only matters when the spell isn't an AoE). */
@@ -59,6 +60,8 @@ export type Action =
   | { type: 'addEffect'; effect: { kind: 'dot' | 'hot'; on: 'you' | 'enemy'; name: string; school: School; perTick: number; rounds: number } }
   | { type: 'removeEffect'; uid: string }
   | { type: 'reconcile'; castId: string; mods: ReconcileMods }
+  /** Cast, then set the damage each target actually took (castId → damage seen in game). */
+  | { type: 'castConfirmed'; battle: BattleState; actual: Record<string, number> }
   | { type: 'updateBuff'; buff: BuffInstance }
   | { type: 'removeBuff'; uid: string }
   | { type: 'moveBuff'; uid: string; dir: -1 | 1 }
@@ -218,6 +221,11 @@ function reduce(s: AppState, a: Action): AppState {
       const rec = b.casts.find((c) => c.id === a.castId);
       const enemy = s.foes.find((f) => f.uid === rec?.foe) ?? focusedFoe(s);
       return withSnapshot(s, applyReconcile(b, a.castId, a.mods, { ...ctxOf(s), enemy }));
+    }
+    case 'castConfirmed': {
+      let nb = a.battle;
+      for (const [id, dmg] of Object.entries(a.actual)) nb = setCastDamage(nb, id, dmg);
+      return withSnapshot(s, nb);
     }
     case 'addBuff': {
       // An aura goes on whichever side was picked; otherwise its own default side.

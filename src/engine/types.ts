@@ -238,6 +238,8 @@ export interface Settings {
   dotTicksUseWards: boolean;
   /** Show advanced tracking (enemy HoTs, DoTs on you, choosing which side a buff goes on). */
   showAdvanced: boolean;
+  /** After casting a spell with a damage range, ask what it actually did. */
+  confirmRanged: boolean;
 }
 
 /** A damage- or heal-over-time effect being tracked across rounds. */

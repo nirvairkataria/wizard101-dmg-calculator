@@ -335,3 +335,15 @@ tr.removing td { opacity: .6; }
 .ef-stats b { color: var(--text, #eee); }
 .ef-stats .hint { margin: 0; }
 .effect-section .add-effect { margin-bottom: 6px; }
+.range-edit { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.range-edit > .hint { margin: 0; }
+.modal-back { position: fixed; inset: 0; background: rgba(8, 6, 14, .7); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.modal { max-width: 560px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,.6); border-color: var(--gold); }
+.modal h2 { margin-top: 0; }
+.confirm-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.confirm-table th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 4px; }
+.confirm-table td { padding: 4px; vertical-align: top; }
+.confirm-table .warn { color: #e0a050; max-width: 160px; }
+.modal-actions { gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.crit-tag { --c: #d08a3c; color: #e0a050; margin-left: 8px; font-size: 12px; vertical-align: middle; }
+.muted { color: var(--muted); }

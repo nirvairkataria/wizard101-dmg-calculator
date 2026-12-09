@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { bubbleOf, resolveTargets } from '../engine/calc';
 import { affectsSchool } from '../engine/stacking';
 import { critInfo } from '../engine/crit';
@@ -8,7 +8,8 @@ import { TargetPicker, castTargets } from './Foes';
 import { BuffBoard } from './BuffBoard';
 import { EnemyPanel } from './EnemyPanel';
 import { Results } from './Results';
-import { SpellPanel, draftToInput } from './SpellPanel';
+import { SpellPanel, draftToInput, isRanged } from './SpellPanel';
+import { ConfirmDamage } from './ConfirmDamage';
 import { CombatLog, RoundBar } from './Tracker';
 import { Reconcile } from './Reconcile';
 
@@ -16,6 +17,7 @@ export function CalculatorPage() {
   const { state, dispatch } = useStore();
   const ctx = ctxOf(state);
   const input = state.draft ? draftToInput(state.draft) : null;
+  const [confirming, setConfirming] = useState<null | { crit: boolean }>(null);
 
   const preview = useMemo(() => {
     if (!input) return null;
@@ -66,9 +68,16 @@ export function CalculatorPage() {
               healCrit={critInfo(ctx, input.school, 'healing', b)}
               perTarget={perTarget}
               picker={<TargetPicker input={input} />}
-              onCast={(crit) => dispatch({ type: 'battle', battle: (crit ? preview.crit : preview.normal).newState })}
+              onCast={(crit) => (state.settings.confirmRanged && isRanged(state.draft)
+                ? setConfirming({ crit })
+                : dispatch({ type: 'battle', battle: (crit ? preview.crit : preview.normal).newState }))}
             />
           )}
+          {confirming && preview && state.draft && (() => {
+            const { targets, primary } = castTargets(state, input!);
+            const at = (pick: 'min' | 'max') => resolveTargets(state.battle, draftToInput(state.draft!, pick), ctx, confirming.crit, targets, primary);
+            return <ConfirmDamage cast={confirming.crit ? preview.crit : preview.normal} lo={at('min')} hi={at('max')} crit={confirming.crit} onClose={() => setConfirming(null)} />;
+          })()}
           <Reconcile />
           <CombatLog />
         </div>

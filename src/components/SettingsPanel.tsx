@@ -51,6 +51,10 @@ export function SettingsPanel() {
           <div><strong>DoT/HoT ticks use wards</strong><p className="hint">Each tick goes through, and uses up, traps and shields on the target (and heal wards on you).</p></div>
           <input type="checkbox" checked={s.dotTicksUseWards} onChange={(e) => set({ dotTicksUseWards: e.target.checked })} />
         </div>
+        <div className="setting">
+          <div><strong>Confirm damage for ranged spells</strong><p className="hint">After you cast a spell whose damage is a range (e.g. 405–465), ask what it actually did, or the enemy's health now, so the health bars stay right.</p></div>
+          <input type="checkbox" checked={s.confirmRanged} onChange={(e) => set({ confirmRanged: e.target.checked })} />
+        </div>
         <button onClick={() => dispatch({ type: 'settings', settings: defaultSettings() })}>Reset to defaults</button>
       </section>
 

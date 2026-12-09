@@ -154,6 +154,17 @@ The engine then recalculates that cast, adjusts the totals and enemy HP by the d
 cast's DoT/HoT ticks that haven't happened yet. It does not change the current board, and ticks that already
 happened stay as logged.
 
+## Damage ranges
+
+Many cards deal a range (for example 405–465), and the game rolls a value in it. The calculator uses the
+value you pick (the middle by default) and shows the possible spread for each enemy by resolving the spell
+once with every ranged hit at its low end and once at its high end, with the same buffs and crit.
+
+After a cast with a range, **Confirm** sets each enemy's instant damage to the number you type, or to
+health before minus the health you type. Only that cast's instant damage changes: the buffs it used, the
+crit, and any DoT stay as calculated. The cast and the correction are one **Undo** step. A number outside
+the possible spread usually means a buff was missing or extra; fix that with Reconcile.
+
 ## Multi-hit spells
 
 Hits like Hydra's three heads are resolved one after another. Each hit uses up the buffs it triggers,

@@ -38,6 +38,7 @@ export const defaultSettings = (): Settings => ({
   tcSameAsDeck: true,
   dotTicksUseWards: true,
   showAdvanced: false,
+  confirmRanged: true,
 });
 
 /** Blades and traps get the enchant bonus when cast from an enchanted card. */

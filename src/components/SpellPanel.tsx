@@ -46,7 +46,7 @@ export function draftFromSpell(sp: SpellDef): SpellDraft {
 export function draftToSpell(d: SpellDraft, id: string): SpellDef {
   return {
     id, name: d.name, variant: d.variant || undefined, gambit: d.gambit, school: d.school, pips: d.isX ? 'X' : d.pips, kind: d.hits.length || d.dotTotal ? 'damage' : 'heal',
-    hits: d.hits.map(({ school, base, all }) => ({ school, min: base, max: base, ...(all && !d.aoe ? { all: true } : {}) })),
+    hits: d.hits.map(({ school, base, min, max, all }) => ({ school, ...(max > min ? { min, max } : { min: base, max: base }), ...(all && !d.aoe ? { all: true } : {}) })),
     dot: d.dotTotal ? { total: d.dotTotal, rounds: d.dotRounds, ...(d.dotAll && !d.aoe ? { all: true } : {}) } : undefined,
     heal: d.heal ? { min: d.heal, max: d.heal } : undefined,
     hot: d.hotTotal ? { total: d.hotTotal, rounds: d.hotRounds } : undefined,
@@ -56,12 +56,17 @@ export function draftToSpell(d: SpellDraft, id: string): SpellDef {
   };
 }
 
-export function draftToInput(d: SpellDraft): CastInput {
+/** Does any hit have a damage range (so the real hit can differ from the calculated one)? */
+export const isRanged = (d: SpellDraft | null) => !!d?.hits.some((h) => h.max > h.min);
+
+/** The cast input; `pick` uses the low or high end of every ranged hit instead of its chosen value. */
+export function draftToInput(d: SpellDraft, pick?: 'min' | 'max'): CastInput {
   const m = d.isX ? Math.max(0, d.pips) : 1;
+  const baseOf = (h: SpellDraft['hits'][number]) => (pick && h.max > h.min ? h[pick] : h.base);
   return {
     name: d.name,
     school: d.school,
-    hits: d.hits.map((h) => ({ school: h.school, base: h.base * m, ...(h.all && !d.aoe ? { all: true } : {}) })),
+    hits: d.hits.map((h) => ({ school: h.school, base: baseOf(h) * m, ...(h.all && !d.aoe ? { all: true } : {}) })),
     dot: d.dotTotal ? { total: d.dotTotal * m, rounds: d.dotRounds, ...(d.dotAll && !d.aoe ? { all: true } : {}) } : undefined,
     aoe: d.aoe || undefined,
     heal: d.heal ? d.heal * m : undefined,
@@ -90,6 +95,10 @@ export function SpellPanel() {
   const { state, dispatch } = useStore();
   const d = state.draft;
   const set = (patch: Partial<SpellDraft>) => d && dispatch({ type: 'draft', draft: { ...d, ...patch } });
+  type DraftHit = SpellDraft['hits'][number];
+  const setHit = (i: number, patch: Partial<DraftHit>) => d && set({ hits: d.hits.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  // A new range: aim at its middle (min and max are not clamped to each other while you type).
+  const setRange = (i: number, min: number, max: number) => setHit(i, { min, max, range: true, ...(max >= min ? { base: Math.round((min + max) / 2) } : {}) });
   // Per-part "all enemies" switches only make sense for single-target spells with more than one part.
   const mixedParts = !!d && !d.aoe && d.hits.length + (d.dotTotal > 0 ? 1 : 0) > 1;
 
@@ -152,14 +161,24 @@ export function SpellPanel() {
               <div className="part" key={i}>
                 <span className="part-label"><SchoolIcon school={h.school} /> {d.hits.length > 1 ? `Hit ${i + 1}` : 'Base damage'}</span>
                 {d.hits.length > 1 && <SchoolSelect value={h.school} onChange={(school: School) => set({ hits: d.hits.map((x, j) => (j === i ? { ...x, school } : x)) })} />}
-                <Num value={h.base} width={80} onChange={(base) => set({ hits: d.hits.map((x, j) => (j === i ? { ...x, base } : x)) })} />
-                {h.min !== h.max && (
-                  <span className="range">
-                    {(['min', 'avg', 'max'] as const).map((k) => {
-                      const v = k === 'min' ? h.min : k === 'max' ? h.max : Math.round((h.min + h.max) / 2);
-                      return <button key={k} className={'chip' + (h.base === v ? ' on' : '')} onClick={() => set({ hits: d.hits.map((x, j) => (j === i ? { ...x, base: v } : x)) })}>{k} {v}</button>;
-                    })}
+                <Num value={h.base} width={70} onChange={(base) => setHit(i, h.range || h.max > h.min ? { base } : { base, min: base, max: base })} />
+                {h.range || h.max > h.min ? (
+                  <span className="range-edit" title="The card's damage range. The calculator uses the value on the left; pick min, avg or max, or type the number you expect.">
+                    <Num value={h.min} width={58} onChange={(min) => setRange(i, min, h.max)} />
+                    –
+                    <Num value={h.max} width={58} onChange={(max) => setRange(i, h.min, max)} />
+                    {h.max > h.min && (
+                      <span className="range">
+                        {(['min', 'avg', 'max'] as const).map((k) => {
+                          const v = k === 'min' ? h.min : k === 'max' ? h.max : Math.round((h.min + h.max) / 2);
+                          return <button key={k} className={'chip' + (h.base === v ? ' on' : '')} onClick={() => setHit(i, { base: v })}>{k} {v}</button>;
+                        })}
+                      </span>
+                    )}
+                    <button className="chip" title="Make this hit fixed damage (no range)" onClick={() => setHit(i, { range: false, min: h.base, max: h.base })}>fixed</button>
                   </span>
+                ) : (
+                  <button className="ghost small" title="Give this hit a damage range, like 405–465 on the card" onClick={() => setHit(i, { range: true, min: h.base, max: h.base })}>± range</button>
                 )}
                 {mixedParts && (
                   <label className="all-toggle" title="This part lands on every enemy, the rest only on your target (e.g. Sun Serpent's 330 to all)">
