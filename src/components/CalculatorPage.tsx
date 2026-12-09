@@ -42,7 +42,7 @@ export function CalculatorPage() {
       <div className="calc-grid">
         <div className="col">
           <BuffBoard gambit={preview?.normal.gambitRemoved ?? new Set()} used={new Set([...(preview?.normal.usedYou ?? []), ...(preview?.normal.usedEnemy ?? [])])} dups={preview?.normal.duplicates ?? new Set()} active={active} />
-          <EnemyPanel focus={schools} />
+          <EnemyPanel focus={schools} enemyAuraActive={!!b.enemyAura && active.has(b.enemyAura.uid)} />
         </div>
         <div className="col">
           <SpellPanel />

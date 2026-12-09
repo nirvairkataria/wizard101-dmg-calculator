@@ -268,3 +268,6 @@ tr.removing td { opacity: .6; }
 .preset-bar .check { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); }
 .opt-name .tag { margin-left: 6px; color: var(--muted); border-color: var(--line); font-size: 10px; }
 .buff-note { color: var(--muted); cursor: help; font-size: 12px; }
+.enemy-aura { margin: 8px 0 10px; }
+.enemy-aura h3 { margin-top: 4px; flex-wrap: wrap; }
+.enemy-aura .buff-list { margin-bottom: 6px; }

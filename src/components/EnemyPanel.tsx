@@ -8,6 +8,7 @@ import { defaultEnemy } from '../engine/defaults';
 import { critInfo } from '../engine/crit';
 import { SearchSelect, type Option } from './SearchSelect';
 import type { SavedEnemy } from '../engine/types';
+import { EnemyAuraSlot } from './BuffBoard';
 
 const slug = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'enemy';
 const WIKI_SEARCH = 'https://wiki.wizard101central.com/wiki/index.php?search=';
@@ -28,7 +29,7 @@ function ManualToggle({ label, value, onChange, auto, suffix, step }: {
   );
 }
 
-export function EnemyPanel({ focus }: { focus: School[] }) {
+export function EnemyPanel({ focus, enemyAuraActive = false }: { focus: School[]; enemyAuraActive?: boolean }) {
   const { state, dispatch } = useStore();
   const e = state.enemy;
   const set = (patch: Partial<EnemyStats>) => dispatch({ type: 'enemy', enemy: { ...e, ...patch } });
@@ -67,8 +68,10 @@ export function EnemyPanel({ focus }: { focus: School[] }) {
         <label className="field inline"><span>Name</span><input value={e.name} onChange={(ev) => set({ name: ev.target.value })} /></label>
         <label className="field inline"><span><Icon name="health" size={16} /> Health</span><Num value={e.maxHealth} width={90} onChange={(maxHealth) => set({ maxHealth })} /></label>
         <label className="field inline" title="The enemy's block rating. Compared with your critical rating."><span><Icon name="block" size={16} /> Block rating</span><Num value={e.blockRating} width={70} onChange={(blockRating) => set({ blockRating })} /></label>
-        <label className="field inline" title="Extra block chance in percentage points, e.g. Conviction (+20%)."><span>Block chance bonus</span><Num value={e.blockChanceBonus} width={52} suffix="%" onChange={(blockChanceBonus) => set({ blockChanceBonus })} /></label>
+        <label className="field inline" title="Extra block chance in percentage points from anything not listed as the enemy's aura below."><span>Block chance bonus</span><Num value={e.blockChanceBonus} width={52} suffix="%" onChange={(blockChanceBonus) => set({ blockChanceBonus })} /></label>
       </div>
+
+      <EnemyAuraSlot active={enemyAuraActive} />
 
       <div className="crit-box">
         <div className="row gap wrap">

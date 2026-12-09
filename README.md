@@ -15,7 +15,7 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   * Live badges show which buffs the next spell **uses** and which are **duplicates that wait**.
   * Type any name to add a buff that isn't in the list; it's pre-filled as the closest buff type.
   * **Auras**: all the Star school auras (Magnify, Frenzy, Furnace, Galvanic Field, Cosmic Charge, Flawless,
-    Vengeance, Fortify…), plus an **enemy aura** slot for Attenuate, or an enemy's Conviction.
+    Vengeance, Fortify…), plus an **aura on the enemy** slot in the Target panel for Attenuate, or an enemy's Conviction.
   * **Presets**: save the buffs on you (and your aura) under a name, then load them in one click,
     either after what's already on you or in place of it.
 * **Spell picker**: searchable list that pre-fills base damage, DoT, heal, HoT and drain.

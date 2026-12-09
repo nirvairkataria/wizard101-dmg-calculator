@@ -44,8 +44,7 @@ These match the developers' published examples: equal ratings give 75% and ×1.2
 
 * **Heals** use your crit against the block of whoever you heal (yourself in this app), and they can't be blocked.
 * **Vengeance** (an aura) adds +20 percentage points to crit chance only. **Conviction** on the enemy
-  adds +20 points of block chance. Add it from the buff search and it goes in the enemy's aura slot, or
-  enter it as "Block chance bonus" on the target.
+  adds +20 points of block chance. Add it under "Aura on the enemy" in the Target panel.
 * The developers describe crit and block as one roll (they add up to 100%). Some third-party calculators
   assume a second block roll instead, so a crit lands chance² of the time. That's a setting.
 * **PvP** uses different, unpublished rules. Use the manual chance and multiplier on the target.

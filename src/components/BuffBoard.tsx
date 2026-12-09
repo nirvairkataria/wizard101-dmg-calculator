@@ -42,11 +42,19 @@ function BuffOptionRow({ def }: { def: BuffDef }) {
 }
 
 /** Searchable buff library; calls onPick with the chosen definition. */
-export function BuffPicker({ onPick, placeholder }: { onPick: (d: BuffDef) => void; placeholder?: string }) {
+export function BuffPicker({ onPick, placeholder, filter, custom }: {
+  onPick: (d: BuffDef) => void;
+  placeholder?: string;
+  /** Only offer these buffs (keep the function stable, e.g. defined outside the component). */
+  filter?: (d: BuffDef) => boolean;
+  /** What a typed name can be added as (defaults to every buff type, best guess first). */
+  custom?: (name: string) => BuffDef[];
+}) {
   const options: Option<BuffDef>[] = useMemo(
     () =>
-      [...BUFFS]
-        .sort((a, b) => GROUP_ORDER.indexOf(a.category) - GROUP_ORDER.indexOf(b.category))
+      BUFFS.filter((d) => !filter || filter(d))
+        // Group by type; within auras, the ones that go on the enemy come first.
+        .sort((a, b) => GROUP_ORDER.indexOf(a.category) - GROUP_ORDER.indexOf(b.category) || (filter ? Number(!!b.onEnemy) - Number(!!a.onEnemy) : 0))
         .map((d) => ({
           key: d.id,
           label: d.name,
@@ -55,12 +63,12 @@ export function BuffPicker({ onPick, placeholder }: { onPick: (d: BuffDef) => vo
           value: d,
           render: <BuffOptionRow def={d} />,
         })),
-    [],
+    [filter],
   );
   // Anything typed can also be added under its own name, prefilled as each buff type.
   const extraOptions = useCallback(
     (q: string): Option<BuffDef>[] =>
-      customBuffDefs(q).map((d, i) => ({
+      (custom ?? customBuffDefs)(q).map((d, i) => ({
         key: d.id,
         label: d.name,
         group: `Add “${d.name}” as your own`,
@@ -69,12 +77,12 @@ export function BuffPicker({ onPick, placeholder }: { onPick: (d: BuffDef) => vo
         render: (
           <span className="opt-row custom-opt">
             <Icon name={d.category} size={20} />
-            <span className="opt-name">{CATEGORY_LABEL[d.category]}{i === 0 && <span className="tag">best guess</span>}</span>
-            <span className="opt-meta">{d.flat ? d.value : `${d.value > 0 ? '+' : ''}${d.value}%`} · {affectsLabel(d.affects)}{d.stat === 'healing' ? ' · healing' : ''}</span>
+            <span className="opt-name">{CATEGORY_LABEL[d.category]}{i === 0 && !custom && <span className="tag">best guess</span>}</span>
+            <span className="opt-meta">{valueLabel(d)} · {affectsLabel(d.affects)}{statLabel(d) ? ` · ${statLabel(d)}` : ''}</span>
           </span>
         ),
       })),
-    [],
+    [custom],
   );
   return <SearchSelect options={options} extraOptions={extraOptions} placeholder={placeholder ?? 'Add a buff or debuff… (e.g. stormblade, tower, feint), or type any name'} onSelect={onPick} />;
 }
@@ -210,6 +218,30 @@ export function PresetBar() {
   );
 }
 
+const isAura = (d: BuffDef) => d.layer === 'aura' && d.id !== 'aura-custom';
+const customEnemyAura = (name: string): BuffDef[] => {
+  const n = name.trim();
+  return n ? [{ ...BUFF_BY_ID['enemy-aura-custom'], id: 'custom-enemy-aura', name: n, note: undefined }] : [];
+};
+
+/** The enemy's aura slot (Attenuate cast on it, or an aura it cast on itself), shown in the Target panel. */
+export function EnemyAuraSlot({ active }: { active: boolean }) {
+  const { state, dispatch } = useStore();
+  const a = state.battle.enemyAura;
+  return (
+    <div className="enemy-aura">
+      <h3><Icon name="aura" size={18} /> Aura on the enemy <span className="hint">— Attenuate and other auras cast on it, or its own (e.g. Conviction); one at a time</span></h3>
+      {a && <ol className="buff-list"><BuffRow buff={a} index={0} status={active ? 'active' : 'idle'} showOrder={false} /></ol>}
+      <BuffPicker
+        filter={isAura}
+        custom={customEnemyAura}
+        placeholder={a ? 'Replace it with another aura…' : 'Add an aura on the enemy… (e.g. attenuate, conviction), or type any name'}
+        onPick={(def) => dispatch({ type: 'addBuff', buff: makeBuff(def, 'deck', state.settings), side: 'enemy' })}
+      />
+    </div>
+  );
+}
+
 export function BuffBoard({ used, dups, active, gambit }: { used: Set<string>; dups: Set<string>; active: Set<string>; gambit: Set<string> }) {
   const { state, dispatch } = useStore();
   const b = state.battle;
@@ -242,10 +274,6 @@ export function BuffBoard({ used, dups, active, gambit }: { used: Set<string>; d
         <div className="slot">
           <h3><Icon name="aura" size={18} /> Your aura <span className="hint">— one at a time, lasts several rounds</span></h3>
           {b.aura ? <ol className="buff-list"><BuffRow buff={b.aura} index={0} status={status(b.aura)} showOrder={false} /></ol> : <p className="empty">No aura. Type &quot;aura&quot; in the search box to see them all.</p>}
-        </div>
-        <div className="slot">
-          <h3><Icon name="aura" size={18} /> Enemy aura <span className="hint">— Attenuate and other auras cast on it, or its own aura</span></h3>
-          {b.enemyAura ? <ol className="buff-list"><BuffRow buff={b.enemyAura} index={0} status={status(b.enemyAura)} showOrder={false} /></ol> : <p className="empty">No enemy aura.</p>}
         </div>
         <div className="slot">
           <h3><Icon name="global" size={18} /> Global <span className="hint">— one bubble at a time; a new one replaces it</span></h3>
