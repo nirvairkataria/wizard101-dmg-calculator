@@ -91,7 +91,7 @@ export function EnemyPanel({ focus }: { focus: School[] }) {
 
       <p className="hint">Resist is reduced by your leftover pierce. Boost is extra damage taken (weakness to a school), and pierce doesn&apos;t affect it. Shields go on the enemy bubble above.</p>
       <table className="stats-table compact">
-        <thead><tr><th /><th className="universal" title="Universal: applies to every school, on top of the school's own value">All schools</th>{SCHOOLS.map((s) => <th key={s} className={focus.includes(s) ? 'focus' : ''}><SchoolIcon school={s} /></th>)}</tr></thead>
+        <thead><tr><th /><th className="universal" title="Universal: applies to every school, on top of the school's own value"><Icon name="universal" size={18} title="All schools" /> All</th>{SCHOOLS.map((s) => <th key={s} className={focus.includes(s) ? 'focus' : ''}><SchoolIcon school={s} /></th>)}</tr></thead>
         <tbody>
           <tr>
             <td><Icon name="resist" size={16} /> Resist</td>

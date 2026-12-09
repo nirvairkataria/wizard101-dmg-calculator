@@ -1,6 +1,6 @@
 /*
  * Icon sources, tried in order:
- *  1. a file bundled in public/icons/<key>.png (listed in LOCAL_ICONS), e.g. the blade icon;
+ *  1. a file bundled in public/icons/<key>.png (listed in LOCAL_ICONS): the school icons and the blade;
  *  2. the Wizard101 Central wiki (Special:FilePath redirects to the image by file name);
  *  3. a built-in glyph, so a missing or blocked image never breaks the UI.
  *
@@ -11,10 +11,21 @@
 
 export type IconKey =
   | 'fire' | 'ice' | 'storm' | 'myth' | 'life' | 'death' | 'balance' | 'astral' | 'shadow'
+  | 'star' | 'sun' | 'moon' | 'universal'
   | 'blade' | 'trap' | 'shield' | 'weakness' | 'absorb' | 'aura' | 'global' | 'heal-boost' | 'heal-debuff'
   | 'damage' | 'critical' | 'pierce' | 'resist' | 'heal' | 'incoming' | 'outgoing' | 'pip' | 'health' | 'dot' | 'hot' | 'flat';
 
-export const LOCAL_ICONS = new Set<IconKey>(['blade', 'balance']);
+export const LOCAL_ICONS = new Set<IconKey>([
+  'blade',
+  'fire', 'ice', 'storm', 'myth', 'life', 'death', 'balance', 'shadow',
+  'star', 'sun', 'moon', 'global',
+]);
+
+/**
+ * Keys that reuse another key's file: astral spells (auras such as Vengeance) are Star school,
+ * and "universal" (all schools) uses the Global swirl.
+ */
+const ALIAS: Partial<Record<IconKey, IconKey>> = { astral: 'star', universal: 'global' };
 
 const WIKI = 'https://wiki.wizard101central.com/wiki/Special:FilePath/';
 
@@ -46,11 +57,13 @@ export const WIKI_FILE: Partial<Record<IconKey, string>> = {
 
 export const GLYPH: Record<IconKey, string> = {
   fire: '🔥', ice: '❄', storm: '⚡', myth: '⬢', life: '❦', death: '☠', balance: '⚖', astral: '✦', shadow: '◐',
+  star: '★', sun: '☀', moon: '☾', universal: '◌',
   blade: '⚔', trap: '✹', shield: '⛨', weakness: '↓', absorb: '▣', aura: '◎', global: '◍', 'heal-boost': '✚', 'heal-debuff': '✖',
   damage: '✦', critical: '✷', pierce: '➶', resist: '⛉', heal: '✚', incoming: '⇲', outgoing: '⇱', pip: '●', health: '♥', dot: '☄', hot: '❀', flat: '+',
 };
 
-export function iconUrls(key: IconKey): string[] {
+export function iconUrls(name: IconKey): string[] {
+  const key = ALIAS[name] ?? name;
   const urls: string[] = [];
   if (LOCAL_ICONS.has(key)) urls.push(`${import.meta.env.BASE_URL}icons/${key}.png`);
   const wiki = WIKI_FILE[key];

@@ -23,7 +23,7 @@ export function Num({ value, onChange, step = 1, min, max, width = 64, title, su
   );
 }
 
-export function SchoolIcon({ school, size = 18 }: { school: School | 'astral' | 'shadow'; size?: number }) {
+export function SchoolIcon({ school, size = 18 }: { school: School | 'astral' | 'shadow' | 'star' | 'sun' | 'moon'; size?: number }) {
   const label = school in SCHOOL_INFO ? SCHOOL_INFO[school as School].label : school;
   return <Icon name={school} size={size} title={label} />;
 }
@@ -46,7 +46,7 @@ export function AffectsPicker({ value, onChange }: { value: Affects; onChange: (
   };
   return (
     <span className="affects">
-      <button type="button" className={'chip' + (all ? ' on' : '')} onClick={() => onChange('all')} title="Affects every school">All</button>
+      <button type="button" className={'chip' + (all ? ' on' : '')} onClick={() => onChange('all')} title="Affects every school"><Icon name="universal" size={14} /> All</button>
       {SCHOOLS.map((s) => (
         <button
           key={s}
