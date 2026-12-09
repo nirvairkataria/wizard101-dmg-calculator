@@ -18,7 +18,7 @@ function BuffOptionRow({ def }: { def: BuffDef }) {
     <span className="opt-row">
       <Icon name={def.category} size={20} color={CAST_SCHOOL_COLOR[def.castSchool]} />
       <span className="opt-name">{def.name}</span>
-      <span className="opt-meta">{def.flat ? def.value : `${def.value > 0 ? '+' : ''}${def.value}%`} · {affectsLabel(def.affects)}{def.stat === 'healing' ? ' · healing' : ''}</span>
+      <span className="opt-meta">{def.flat ? def.value : `${def.value > 0 ? '+' : ''}${def.value}%`} · {affectsLabel(def.affects)}{def.stat === 'healing' ? ' · healing' : def.stat === 'crit' ? ' · crit chance' : ''}</span>
     </span>
   );
 }
@@ -91,7 +91,7 @@ export function BuffRow({ buff, index, status, showOrder = true, canUp, canDown 
           {statusLabel && <span className={`badge badge-${status}`}>{statusLabel}</span>}
         </div>
         <div className="buff-line small">
-          <span className="cat">{CATEGORY_LABEL[buff.category]}{buff.stat === 'healing' ? ' (healing)' : ''}</span>
+          <span className="cat">{CATEGORY_LABEL[buff.category]}{buff.stat === 'healing' ? ' (healing)' : buff.stat === 'crit' ? ' (crit chance)' : ''}</span>
           <AffectsPicker value={buff.affects} onChange={(a) => update({ ...buff, affects: a })} />
         </div>
       </div>

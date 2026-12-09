@@ -3,6 +3,7 @@ import type { CastResult, PartResult } from '../engine/calc';
 import { fmt } from '../engine/calc';
 import type { School } from '../engine/types';
 import { SCHOOL_INFO } from '../data/schools';
+import type { CritInfo } from '../engine/crit';
 import { Icon } from './Icon';
 
 function Breakdown({ part }: { part: PartResult }) {
@@ -19,11 +20,13 @@ function Breakdown({ part }: { part: PartResult }) {
   );
 }
 
-export function Results({ normal, crit, critChance, school, onCast }: {
-  normal: CastResult; crit: CastResult; critChance: number; school: School; onCast: (crit: boolean) => void;
+export function Results({ normal, crit, dmgCrit, healCrit, school, onCast }: {
+  normal: CastResult; crit: CastResult; dmgCrit: CritInfo; healCrit: CritInfo; school: School; onCast: (crit: boolean) => void;
 }) {
   const [show, setShow] = useState<'normal' | 'crit'>('normal');
-  const p = Math.min(100, Math.max(0, critChance)) / 100;
+  const p = dmgCrit.chance;
+  const ph = healCrit.chance;
+  const expH = (a: number, b: number) => a * (1 - ph) + b * ph;
   const exp = (a: number, b: number) => a * (1 - p) + b * p;
   const shown = show === 'crit' ? crit : normal;
   const hasDamage = normal.parts.some((x) => x.kind === 'hit' || x.kind === 'dot');
@@ -36,8 +39,8 @@ export function Results({ normal, crit, critChance, school, onCast }: {
         {hasDamage && (
           <>
             <div className="total"><span className="t-label"><Icon name="damage" size={16} /> Hit</span><span className="t-val">{fmt(normal.instantDamage)}</span></div>
-            <div className="total crit"><span className="t-label"><Icon name="critical" size={16} /> Crit hit</span><span className="t-val">{fmt(crit.instantDamage)}</span></div>
-            <div className="total"><span className="t-label">Expected ({Math.round(p * 100)}% crit)</span><span className="t-val">{fmt(Math.round(exp(normal.instantDamage, crit.instantDamage)))}</span></div>
+            <div className="total crit"><span className="t-label"><Icon name="critical" size={16} /> Crit hit (×{dmgCrit.multiplier.toFixed(2)})</span><span className="t-val">{fmt(crit.instantDamage)}</span></div>
+            <div className="total"><span className="t-label">Expected ({(p * 100).toFixed(1)}% crit)</span><span className="t-val">{fmt(Math.round(exp(normal.instantDamage, crit.instantDamage)))}</span></div>
             {normal.dotEstimate > 0 && (
               <div className="total"><span className="t-label"><Icon name="dot" size={16} /> DoT est. (normal / crit)</span><span className="t-val">{fmt(normal.dotEstimate)} / {fmt(crit.dotEstimate)}</span></div>
             )}
@@ -45,7 +48,8 @@ export function Results({ normal, crit, critChance, school, onCast }: {
         )}
         {hasHeal && (
           <>
-            <div className="total heal"><span className="t-label"><Icon name="heal" size={16} /> Heal (normal / crit)</span><span className="t-val">{fmt(normal.instantHeal)} / {fmt(crit.instantHeal)}</span></div>
+            <div className="total heal"><span className="t-label"><Icon name="heal" size={16} /> Heal (normal / crit ×{healCrit.multiplier.toFixed(2)})</span><span className="t-val">{fmt(normal.instantHeal)} / {fmt(crit.instantHeal)}</span></div>
+            <div className="total heal"><span className="t-label">Expected heal ({(ph * 100).toFixed(1)}% crit)</span><span className="t-val">{fmt(Math.round(expH(normal.instantHeal, crit.instantHeal)))}</span></div>
             {normal.hotEstimate > 0 && <div className="total heal"><span className="t-label"><Icon name="hot" size={16} /> HoT est. (normal / crit)</span><span className="t-val">{fmt(normal.hotEstimate)} / {fmt(crit.hotEstimate)}</span></div>}
           </>
         )}

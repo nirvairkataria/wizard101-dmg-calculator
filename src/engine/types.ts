@@ -16,7 +16,8 @@ export type Affects = School[] | 'all';
 export type Layer = 'charm' | 'ward' | 'aura' | 'global';
 
 /** What a buff modifies. */
-export type Stat = 'damage' | 'healing';
+/** 'crit' = bonus critical chance in percentage points (e.g. Vengeance). */
+export type Stat = 'damage' | 'healing' | 'crit';
 
 export type BuffCategory =
   | 'blade'
@@ -106,12 +107,16 @@ export interface SpellDef {
 export interface SchoolStats {
   damage: number; // %
   flatDamage: number;
-  critChance: number; // %
+  /** Critical rating (not a percent): chance and multiplier are worked out against the target's block. */
+  critRating: number;
+  /** Block rating: used against critical heals you receive. */
+  blockRating: number;
   pierce: number; // %
 }
 
 export interface PlayerStats {
   name: string;
+  level: number;
   schools: Record<School, SchoolStats>;
   outgoingHeal: number; // %
   incomingHeal: number; // %
@@ -125,6 +130,20 @@ export interface EnemyStats {
   resist: Record<School, number>;
   /** Boost % per school (enemy takes extra damage). */
   boost: Record<School, number>;
+  /** The enemy's block rating (compared against your critical rating). */
+  blockRating: number;
+  /** Extra block chance in percentage points (e.g. Conviction +20). */
+  blockChanceBonus: number;
+  /** Manual override of the critical damage multiplier (null = work it out from ratings). */
+  critMultiplierOverride: number | null;
+  /** Manual override of your critical chance % against this enemy (null = from ratings). */
+  critChanceOverride: number | null;
+  /** Free-text notes, e.g. where the numbers came from. */
+  notes?: string;
+}
+
+export interface SavedEnemy extends EnemyStats {
+  id: string;
 }
 
 export interface Settings {
@@ -134,7 +153,10 @@ export interface Settings {
   wardOrder: 'fifo' | 'lifo';
   /** Truncate to whole numbers after every multiplier, like the game client. */
   truncateEachStep: boolean;
-  critMultiplier: number;
+  /** Constant in the published crit formulas (3). Only change if KingsIsle retunes it. */
+  critConstant: number;
+  /** Treat the block as a second roll after the crit roll (crit lands = chance²) instead of one roll. */
+  blockIsSecondRoll: boolean;
   /** Bonus percent added when a blade/trap is enchanted (Sharpened Blade / Potent Trap). */
   enchantBonus: number;
   /** Treat Treasure Card copies as the same spell as the deck copy (do not stack). */

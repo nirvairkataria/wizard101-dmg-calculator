@@ -9,14 +9,15 @@ import type { IconKey } from '../data/icons';
 const COLS: { key: keyof SchoolStats; label: string; icon: IconKey; suffix?: string; help: string }[] = [
   { key: 'damage', label: 'Damage', icon: 'damage', suffix: '%', help: 'Damage % from your stats page (already includes universal damage).' },
   { key: 'flatDamage', label: 'Flat dmg', icon: 'flat', help: 'Flat damage, added to the spell’s base damage.' },
-  { key: 'critChance', label: 'Crit chance', icon: 'critical', suffix: '%', help: 'Your chance to crit (used for the "expected" number).' },
+  { key: 'critRating', label: 'Critical rating', icon: 'critical', help: 'Critical RATING from your stats page (not a percent). Your crit chance and crit multiplier are worked out against each enemy\u2019s block.' },
+  { key: 'blockRating', label: 'Block rating', icon: 'resist', help: 'Your block rating. Used to work out critical heals you receive.' },
   { key: 'pierce', label: 'Pierce', icon: 'pierce', suffix: '%', help: 'Armor piercing %. Eats through shields first, then resist.' },
 ];
 
 export function PlayerStatsPanel() {
   const { state, dispatch } = useStore();
   const p = state.player;
-  const [fill, setFill] = useState<SchoolStats>({ damage: 0, flatDamage: 0, critChance: 0, pierce: 0 });
+  const [fill, setFill] = useState<SchoolStats>({ damage: 0, flatDamage: 0, critRating: 0, blockRating: 0, pierce: 0 });
 
   const setSchool = (s: School, key: keyof SchoolStats, v: number) =>
     dispatch({ type: 'player', player: { ...p, schools: { ...p.schools, [s]: { ...p.schools[s], [key]: v } } } });
@@ -31,6 +32,10 @@ export function PlayerStatsPanel() {
         <label className="field inline">
           <span>Wizard name</span>
           <input value={p.name} onChange={(e) => dispatch({ type: 'player', player: { ...p, name: e.target.value } })} />
+        </label>
+        <label className="field inline" title="Below level 100 your crit chance is scaled down (level ÷ 100).">
+          <span>Level</span>
+          <Num value={p.level} min={1} width={60} onChange={(level) => dispatch({ type: 'player', player: { ...p, level } })} />
         </label>
 
         <table className="stats-table">

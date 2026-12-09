@@ -94,6 +94,8 @@ export const BUFFS: BuffDef[] = [
   // ---- Auras (caster, N rounds, not consumed) ----
   { id: 'aura-custom', name: 'Aura (custom)', castSchool: 'astral', layer: 'aura', stat: 'damage', category: 'aura', value: 20, affects: 'all', rounds: 4, note: 'Set the % and the school it affects.' },
 
+  { id: 'vengeance', name: 'Vengeance', castSchool: 'astral', layer: 'aura', stat: 'crit', category: 'aura', value: 20, affects: 'all', rounds: 4, note: '+20% critical chance for 4 rounds. Chance only, not the multiplier.' },
+
   // ---- Globals / bubbles ----
   global('Wyldfire', 'fire', 25, ['fire']),
   global('Balefrost', 'ice', 25, ['ice']),

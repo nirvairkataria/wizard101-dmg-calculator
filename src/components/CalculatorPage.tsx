@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { resolveCast } from '../engine/calc';
 import { affectsSchool } from '../engine/stacking';
+import { critInfo } from '../engine/crit';
 import type { School } from '../engine/types';
 import { ctxOf, useStore } from '../state/store';
 import { BuffBoard } from './BuffBoard';
@@ -24,7 +25,7 @@ export function CalculatorPage() {
   const active = new Set<string>();
   const b = state.battle;
   if (input) {
-    const stats = new Set([input.hits.length || input.dot ? 'damage' : '', input.heal || input.hot || input.drainPct ? 'healing' : '']);
+    const stats = new Set([input.hits.length || input.dot ? 'damage' : '', input.hits.length || input.dot || input.heal || input.hot ? 'crit' : '', input.heal || input.hot || input.drainPct ? 'healing' : '']);
     for (const slot of [b.aura, b.global]) {
       if (slot && stats.has(slot.stat) && schools.some((s) => affectsSchool(slot.affects, s))) active.add(slot.uid);
     }
@@ -45,7 +46,8 @@ export function CalculatorPage() {
               normal={preview.normal}
               crit={preview.crit}
               school={input.school}
-              critChance={state.player.schools[input.school].critChance}
+              dmgCrit={critInfo(ctx, input.school, 'damage', b)}
+              healCrit={critInfo(ctx, input.school, 'healing', b)}
               onCast={(crit) => dispatch({ type: 'battle', battle: (crit ? preview.crit : preview.normal).newState })}
             />
           )}

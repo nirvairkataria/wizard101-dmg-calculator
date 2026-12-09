@@ -14,7 +14,7 @@ community testing (mostly the official Wizard101 forums), so treat anything mark
 | 3. Aura | Your aura, if it affects the school | High |
 | 4. Global | The battlefield bubble, if it affects the school | High |
 | 5. Damage stat | Your damage % for that school | High |
-| 6. Critical | × crit multiplier (2× in PvE) if the hit crits | Medium: placement only affects rounding |
+| 6. Critical | × crit multiplier from your crit rating vs the target's block (see below) | High for the formula; placement only affects rounding |
 | 7. Wards on target | Traps (+%) and shields (−%). **Pierce is used up shield by shield** | Medium |
 | 8. Resist | Target resist minus *leftover* pierce (never below 0) | Medium-high |
 | 9. Boost | Target boost / weakness to the school (pierce doesn't apply) | High |
@@ -26,6 +26,30 @@ Every step multiplies, so the order mostly changes only rounding. Two places whe
   resist. Example: 30% pierce against Tower Shield (−50%) and 40% resist gives a −20% shield and 40% resist.
 * **Rounding.** By default the engine rounds down after every multiplier, which matches older forum
   reverse-engineering. You can turn this off in Settings.
+
+## Critical hits (PvE, since the Fall 2020 update)
+
+Crit is a **rating** compared against the defender's **block rating**:
+
+```
+L          = min(level / 100, 1)
+chance     = 3 · L · crit / (3 · crit + block)
+multiplier = 2 − 3 · block / (crit + 3 · block)
+```
+
+These match the developers' published examples: equal ratings give 75% and ×1.25, double crit gives 86% and
+×1.40, and double block gives 60% and ×1.14. Source: Ravenwood Academy, *Critical Changes Explained*
+(Dec 2020), which summarises Ratbeard's dev diary.
+
+* **Heals** use your crit against the block of whoever you heal (yourself in this app), and they can't be blocked.
+* **Vengeance** (an aura) adds +20 percentage points to crit chance only. **Conviction** on the enemy
+  adds +20 points of block chance. Enter that as "Block chance bonus" on the target.
+* The developers describe crit and block as one roll (they add up to 100%). Some third-party calculators
+  assume a second block roll instead, so a crit lands chance² of the time. That's a setting.
+* **PvP** uses different, unpublished rules. Use the manual chance and multiplier on the target.
+* **Enemy data:** the Wizard101 Central wiki blocks automated requests (HTTP 403 on both pages and its API),
+  so this app can't import creature stats. Instead, the target panel has a **saved enemies** library you can
+  search, plus a link that opens the wiki search for the enemy in your browser.
 
 ## Stacking: which copies of a buff trigger
 
@@ -83,7 +107,7 @@ so a universal blade is spent on the first head.
 
 ## Things not modeled yet
 
-* PvP crit/block formulas and the PvP resist curve. Enter a crit multiplier yourself for PvP.
+* PvP crit/block formulas and the PvP resist curve. Use the manual crit values on the target for PvP.
 * Accuracy, shadow pips, and spells with side effects (self-damage, convert, steal charm).
 * Per-target AoE differences: enter each target separately.
 

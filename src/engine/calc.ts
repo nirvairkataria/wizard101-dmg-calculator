@@ -1,4 +1,5 @@
 import { affectsSchool, readOrder, stackKey } from './stacking';
+import { critInfo } from './crit';
 import type {
   BuffInstance, EnemyStats, LogEntry, PlayerStats, School, Settings, Step, TrackedEffect,
 } from './types';
@@ -125,8 +126,11 @@ function casterSide(
     steps.push({ label: stat === 'damage' ? 'Damage stat' : 'Outgoing healing', detail: pct(statPct), value: v, kind: 'stat' });
   }
   if (crit) {
-    v = mul(v, s.critMultiplier, s);
-    steps.push({ label: 'Critical', detail: `×${s.critMultiplier}`, value: v, kind: 'crit' });
+    const ci = critInfo(ctx, school, stat === 'healing' ? 'healing' : 'damage', state);
+    const m = Math.round(ci.multiplier * 1000) / 1000;
+    v = mul(v, m, s);
+    const why = ci.manualMultiplier ? 'manual' : `crit ${ci.crit} vs block ${ci.block}`;
+    steps.push({ label: 'Critical', detail: `×${m.toFixed(3)} (${why})`, value: v, kind: 'crit' });
   }
   return v;
 }

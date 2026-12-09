@@ -1,25 +1,95 @@
-import { SCHOOLS, type School } from '../engine/types';
+import { useMemo } from 'react';
+import { SCHOOLS, type EnemyStats, type School } from '../engine/types';
 import { SCHOOL_INFO } from '../data/schools';
-import { useStore } from '../state/store';
+import { ctxOf, useStore } from '../state/store';
 import { Num, SchoolIcon } from './common';
 import { Icon } from './Icon';
 import { defaultEnemy } from '../engine/defaults';
+import { critInfo } from '../engine/crit';
+import { SearchSelect, type Option } from './SearchSelect';
+import type { SavedEnemy } from '../engine/types';
+
+const slug = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'enemy';
+const WIKI_SEARCH = 'https://wiki.wizard101central.com/wiki/index.php?search=';
+
+function ManualToggle({ label, value, onChange, auto, suffix, step }: {
+  label: string; value: number | null; onChange: (v: number | null) => void; auto: number; suffix: string; step?: number;
+}) {
+  const manual = value !== null && value !== undefined;
+  return (
+    <span className="manual-toggle">
+      <span className="t-label">{label}</span>
+      <select value={manual ? 'manual' : 'auto'} onChange={(e) => onChange(e.target.value === 'manual' ? Number(auto.toFixed(3)) : null)}>
+        <option value="auto">From ratings</option>
+        <option value="manual">Manual</option>
+      </select>
+      {manual && <Num value={value as number} step={step} width={64} suffix={suffix} onChange={(v) => onChange(v)} />}
+    </span>
+  );
+}
 
 export function EnemyPanel({ focus }: { focus: School[] }) {
   const { state, dispatch } = useStore();
   const e = state.enemy;
-  const set = (patch: Partial<typeof e>) => dispatch({ type: 'enemy', enemy: { ...e, ...patch } });
+  const set = (patch: Partial<EnemyStats>) => dispatch({ type: 'enemy', enemy: { ...e, ...patch } });
+  const savedId = slug(e.name);
+  const isSaved = state.savedEnemies.some((x) => x.id === savedId);
+
+  const options: Option<SavedEnemy>[] = useMemo(
+    () => state.savedEnemies.map((x) => ({ key: x.id, label: x.name, search: x.notes, value: x,
+      render: <span className="opt-row"><Icon name="health" size={16} /><span className="opt-name">{x.name}</span><span className="opt-meta">{x.maxHealth ? `${x.maxHealth.toLocaleString()} HP · ` : ''}block {x.blockRating}</span></span> })),
+    [state.savedEnemies],
+  );
+
+  const ctx = ctxOf(state);
+  const shownSchools = focus.length ? focus : (['fire'] as School[]);
+
   return (
     <section className="card">
       <div className="card-head">
         <h2>Target</h2>
-        <button className="ghost" onClick={() => dispatch({ type: 'enemy', enemy: defaultEnemy() })}>Reset</button>
+        <div className="row gap">
+          <button className="ghost" onClick={() => dispatch({ type: 'saveEnemy', enemy: { ...e, id: savedId } })}>{isSaved ? 'Update saved' : 'Save enemy'}</button>
+          {isSaved && <button className="ghost danger" onClick={() => dispatch({ type: 'deleteEnemy', id: savedId })}>Delete saved</button>}
+          <button className="ghost" onClick={() => dispatch({ type: 'enemy', enemy: defaultEnemy() })}>Reset</button>
+        </div>
       </div>
+      <div className="row gap wrap enemy-search">
+        <div className="grow">
+          {state.savedEnemies.length ? (
+            <SearchSelect options={options} placeholder="Load a saved enemy or boss…" onSelect={(x) => { const { id: _i, ...rest } = x; void _i; dispatch({ type: 'enemy', enemy: { ...defaultEnemy(), ...rest } }); }} />
+          ) : <p className="hint">Saved enemies show up here as a searchable list. Fill in a boss once, press <b>Save enemy</b>, and load it next time.</p>}
+        </div>
+        <a className="button-link" href={WIKI_SEARCH + encodeURIComponent(e.name === 'Enemy' ? '' : e.name)} target="_blank" rel="noreferrer" title="Open Wizard101 Central in a new tab to look up this enemy's stats">Find on Wizard101 Central ↗</a>
+      </div>
+
       <div className="row gap wrap">
         <label className="field inline"><span>Name</span><input value={e.name} onChange={(ev) => set({ name: ev.target.value })} /></label>
         <label className="field inline"><span><Icon name="health" size={16} /> Health</span><Num value={e.maxHealth} width={90} onChange={(maxHealth) => set({ maxHealth })} /></label>
+        <label className="field inline" title="The enemy's block rating. Compared with your critical rating."><span><Icon name="resist" size={16} /> Block rating</span><Num value={e.blockRating} width={70} onChange={(blockRating) => set({ blockRating })} /></label>
+        <label className="field inline" title="Extra block chance in percentage points, e.g. Conviction (+20%)."><span>Block chance bonus</span><Num value={e.blockChanceBonus} width={52} suffix="%" onChange={(blockChanceBonus) => set({ blockChanceBonus })} /></label>
       </div>
-      <p className="hint">Resist is reduced by your leftover pierce. Boost is extra damage taken (weakness to a school) and pierce doesn&apos;t affect it. Shields go on the enemy bubble above.</p>
+
+      <div className="crit-box">
+        <div className="row gap wrap">
+          {shownSchools.map((s) => {
+            const ci = critInfo(ctx, s, 'damage', state.battle);
+            return (
+              <span key={s} className="crit-chip" style={{ ['--c' as string]: SCHOOL_INFO[s].color }}>
+                <SchoolIcon school={s} size={16} /> <Icon name="critical" size={14} /> {(ci.chance * 100).toFixed(1)}% crit · ×{ci.multiplier.toFixed(2)}
+                <span className="hint"> ({ci.manualChance || ci.manualMultiplier ? 'manual' : `crit ${ci.crit} vs block ${ci.block}`}{ci.bonus ? `, ${ci.bonus > 0 ? '+' : ''}${ci.bonus}% bonus` : ''})</span>
+              </span>
+            );
+          })}
+        </div>
+        <div className="row gap wrap">
+          <ManualToggle label="Crit chance" value={e.critChanceOverride} suffix="%" auto={critInfo(ctx, shownSchools[0], 'damage').rollChance * 100} onChange={(critChanceOverride) => set({ critChanceOverride })} />
+          <ManualToggle label="Crit multiplier" value={e.critMultiplierOverride} suffix="×" step={0.01} auto={critInfo(ctx, shownSchools[0], 'damage').multiplier} onChange={(critMultiplierOverride) => set({ critMultiplierOverride })} />
+        </div>
+        <p className="hint">PvE: chance = 3·L·crit ÷ (3·crit + block), multiplier = 2 − 3·block ÷ (crit + 3·block), where L = your level ÷ 100 (max 1). Use manual values for PvP or when you know the real numbers.</p>
+      </div>
+
+      <p className="hint">Resist is reduced by your leftover pierce. Boost is extra damage taken (weakness to a school), and pierce doesn&apos;t affect it. Shields go on the enemy bubble above.</p>
       <table className="stats-table compact">
         <thead><tr><th /> {SCHOOLS.map((s) => <th key={s} className={focus.includes(s) ? 'focus' : ''}><SchoolIcon school={s} /></th>)}</tr></thead>
         <tbody>
@@ -37,8 +107,8 @@ export function EnemyPanel({ focus }: { focus: School[] }) {
         <span className="hint">Set every school:</span>
         <button className="mini" onClick={() => { const v = Number(prompt('Resist % for all schools', '0')); if (Number.isFinite(v)) set({ resist: Object.fromEntries(SCHOOLS.map((s) => [s, v])) as typeof e.resist }); }}>resist…</button>
         <button className="mini" onClick={() => { const v = Number(prompt('Boost % for all schools', '0')); if (Number.isFinite(v)) set({ boost: Object.fromEntries(SCHOOLS.map((s) => [s, v])) as typeof e.boost }); }}>boost…</button>
-        {focus.map((s) => <span key={s} className="tag" style={{ ['--c' as string]: SCHOOL_INFO[s].color }}>{SCHOOL_INFO[s].label} spell</span>)}
       </div>
+      <label className="field notes"><span>Notes</span><input value={e.notes ?? ''} placeholder="e.g. source of these stats, cheats to watch for" onChange={(ev) => set({ notes: ev.target.value })} /></label>
     </section>
   );
 }

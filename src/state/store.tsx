@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
 import { emptyBattle, nextRound, type BattleState, type Ctx } from '../engine/calc';
 import { defaultEnemy, defaultPlayer, defaultSettings } from '../engine/defaults';
-import type { BuffInstance, EnemyStats, PlayerStats, Settings, SpellDef } from '../engine/types';
+import type { BuffInstance, EnemyStats, PlayerStats, SavedEnemy, Settings, SpellDef } from '../engine/types';
 
 /** Editable copy of the selected spell (all numbers can be overridden by the user). */
 export interface SpellDraft {
@@ -28,6 +28,7 @@ export interface AppState {
   history: BattleState[];
   draft: SpellDraft | null;
   customSpells: SpellDef[];
+  savedEnemies: SavedEnemy[];
 }
 
 export type Action =
@@ -45,13 +46,15 @@ export type Action =
   | { type: 'resetBattle' }
   | { type: 'clearBuffs' }
   | { type: 'saveSpell'; spell: SpellDef }
-  | { type: 'deleteSpell'; id: string };
+  | { type: 'deleteSpell'; id: string }
+  | { type: 'saveEnemy'; enemy: SavedEnemy }
+  | { type: 'deleteEnemy'; id: string };
 
 const KEY = 'w101-dmg-calc:v1';
 
 function load(): AppState {
   const base: AppState = {
-    player: defaultPlayer(), enemy: defaultEnemy(), settings: defaultSettings(), battle: emptyBattle(), history: [], draft: null, customSpells: [],
+    player: defaultPlayer(), enemy: defaultEnemy(), settings: defaultSettings(), battle: emptyBattle(), history: [], draft: null, customSpells: [], savedEnemies: [],
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -135,6 +138,8 @@ function reducer(s: AppState, a: Action): AppState {
     case 'clearBuffs': return withSnapshot(s, { ...b, you: [], enemy: [], aura: null, global: null });
     case 'saveSpell': return { ...s, customSpells: [...s.customSpells.filter((x) => x.id !== a.spell.id), a.spell] };
     case 'deleteSpell': return { ...s, customSpells: s.customSpells.filter((x) => x.id !== a.id) };
+    case 'saveEnemy': return { ...s, savedEnemies: [...s.savedEnemies.filter((x) => x.id !== a.enemy.id), a.enemy].sort((x, y) => x.name.localeCompare(y.name)) };
+    case 'deleteEnemy': return { ...s, savedEnemies: s.savedEnemies.filter((x) => x.id !== a.id) };
   }
 }
 

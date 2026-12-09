@@ -204,3 +204,16 @@ h3 .hint, h4 .hint { margin: 0; }
 .setting { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .setting .hint { margin: 2px 0 0; }
 .source-list { margin: 0; padding-left: 18px; line-height: 1.6; }
+
+/* Target crit box */
+.crit-box { background: var(--panel-2); border-radius: 8px; padding: 8px 10px; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.crit-box .hint { margin: 0; }
+.crit-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; border: 1px solid var(--c); font-weight: 600; }
+.crit-chip .hint { font-weight: normal; }
+.manual-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.enemy-search { margin: 6px 0 10px; align-items: flex-start; }
+.grow { flex: 1; min-width: 220px; }
+.button-link { color: var(--gold); text-decoration: none; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+.button-link:hover { border-color: var(--gold); }
+.field.notes { margin-top: 8px; }
+.field.notes input { width: 100%; }

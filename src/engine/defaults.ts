@@ -7,7 +7,8 @@ const perSchool = <T,>(f: (s: School) => T) => Object.fromEntries(SCHOOLS.map((s
 
 export const defaultPlayer = (): PlayerStats => ({
   name: 'My Wizard',
-  schools: perSchool((): SchoolStats => ({ damage: 0, flatDamage: 0, critChance: 0, pierce: 0 })),
+  level: 170,
+  schools: perSchool((): SchoolStats => ({ damage: 0, flatDamage: 0, critRating: 0, blockRating: 0, pierce: 0 })),
   outgoingHeal: 0,
   incomingHeal: 0,
   maxHealth: 0,
@@ -18,13 +19,19 @@ export const defaultEnemy = (): EnemyStats => ({
   maxHealth: 0,
   resist: perSchool(() => 0),
   boost: perSchool(() => 0),
+  blockRating: 0,
+  blockChanceBonus: 0,
+  critMultiplierOverride: null,
+  critChanceOverride: null,
+  notes: '',
 });
 
 export const defaultSettings = (): Settings => ({
   charmOrder: 'fifo',
   wardOrder: 'lifo',
   truncateEachStep: true,
-  critMultiplier: 2,
+  critConstant: 3,
+  blockIsSecondRoll: false,
   enchantBonus: 20,
   tcSameAsDeck: true,
   dotTicksUseWards: true,

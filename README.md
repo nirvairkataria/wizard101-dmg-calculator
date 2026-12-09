@@ -5,8 +5,8 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
 
 ## Features
 
-* **Player stats**: per-school damage, flat damage, crit chance and pierce, plus outgoing and
-  incoming healing. Saved in your browser.
+* **Player stats**: level, plus per-school damage, flat damage, critical rating, block rating and pierce, and
+  outgoing and incoming healing. Saved in your browser.
 * **Buff board**: searchable library of blades, traps, shields, weaknesses, globals, auras and
   heal modifiers, with an editable % on each.
   * List buffs **in cast order** and reorder them with ▲▼.
@@ -16,7 +16,9 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
 * **Spell picker**: searchable list that pre-fills base damage, DoT, heal, HoT and drain.
   Everything is editable, X-pip spells and enchantments are supported, and you can save your own
   spells.
-* **Target**: per-school resist and boost, health bar. Shields go on the enemy bubble, where pierce
+* **Target**: per-school resist and boost, block rating, health bar, and a searchable library of saved
+  enemies. Crit chance and crit multiplier are worked out from your crit rating against the target's block
+  (PvE formula), or you can enter them manually. Shields go on the enemy bubble, where pierce
   eats through them before reducing resist.
 * **Result**: normal, crit and expected damage, with a full step-by-step breakdown.
 * **Round flow**: **Cast** uses up buffs and starts DoTs/HoTs. **Next round** ticks them through

@@ -32,8 +32,12 @@ export function SettingsPanel() {
           <input type="checkbox" checked={s.truncateEachStep} onChange={(e) => set({ truncateEachStep: e.target.checked })} />
         </div>
         <div className="setting">
-          <div><strong>Critical multiplier</strong><p className="hint">2× in PvE. PvP crits are reduced by the target&apos;s block, so enter your own value there.</p></div>
-          <Num value={s.critMultiplier} step={0.05} onChange={(v) => set({ critMultiplier: v })} suffix="×" />
+          <div><strong>Critical formula constant</strong><p className="hint">PvE: chance = 3·L·crit ÷ (3·crit + block), multiplier = 2 − 3·block ÷ (crit + 3·block), where L = level ÷ 100 (max 1). Only change the 3 if KingsIsle retunes it. PvP uses different rules: use the manual multiplier in the Target section.</p></div>
+          <Num value={s.critConstant} step={0.1} onChange={(v) => set({ critConstant: v })} />
+        </div>
+        <div className="setting">
+          <div><strong>Block is a second roll</strong><p className="hint">Off: crit and block share one roll (chance + block = 100%), as the developers described it. On: a rolled crit can still be blocked, so a crit lands chance² of the time (some calculators assume this).</p></div>
+          <input type="checkbox" checked={s.blockIsSecondRoll} onChange={(e) => set({ blockIsSecondRoll: e.target.checked })} />
         </div>
         <div className="setting">
           <div><strong>Enchant bonus</strong> (Sharpened Blade / Potent Trap)<p className="hint">Added to a blade or trap when you choose an Enchanted source.</p></div>
