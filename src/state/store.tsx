@@ -1,12 +1,16 @@
 import { createContext, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
-import { emptyBattle, nextRound, type BattleState, type Ctx } from '../engine/calc';
+import { addManualEffect, applyReconcile, emptyBattle, nextRound, removeEffect, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
 import { defaultEnemy, defaultPlayer, defaultSettings } from '../engine/defaults';
-import type { BuffInstance, EnemyStats, PlayerStats, SavedEnemy, Settings, SpellDef } from '../engine/types';
+import type { BuffInstance, EnemyStats, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef } from '../engine/types';
 
 /** Editable copy of the selected spell (all numbers can be overridden by the user). */
 export interface SpellDraft {
   spellId: string | null;
   name: string;
+  variant?: string;
+  gambit?: GambitDef;
+  /** Let the gambit trigger when its condition is met. */
+  gambitOn?: boolean;
   school: SpellDef['school'];
   isX: boolean;
   pips: number;
@@ -37,7 +41,10 @@ export type Action =
   | { type: 'settings'; settings: Settings }
   | { type: 'draft'; draft: SpellDraft | null }
   | { type: 'battle'; battle: BattleState; snapshot?: boolean }
-  | { type: 'addBuff'; buff: BuffInstance }
+  | { type: 'addBuff'; buff: BuffInstance; side?: 'you' | 'enemy' }
+  | { type: 'addEffect'; effect: { kind: 'dot' | 'hot'; on: 'you' | 'enemy'; name: string; school: School; perTick: number; rounds: number } }
+  | { type: 'removeEffect'; uid: string }
+  | { type: 'reconcile'; castId: string; mods: ReconcileMods }
   | { type: 'updateBuff'; buff: BuffInstance }
   | { type: 'removeBuff'; uid: string }
   | { type: 'moveBuff'; uid: string; dir: -1 | 1 }
@@ -104,8 +111,11 @@ function reducer(s: AppState, a: Action): AppState {
     case 'settings': return { ...s, settings: a.settings };
     case 'draft': return { ...s, draft: a.draft };
     case 'battle': return a.snapshot === false ? { ...s, battle: a.battle } : withSnapshot(s, a.battle);
+    case 'addEffect': return withSnapshot(s, addManualEffect(b, a.effect));
+    case 'removeEffect': return withSnapshot(s, removeEffect(b, a.uid));
+    case 'reconcile': return withSnapshot(s, applyReconcile(b, a.castId, a.mods, ctxOf(s)));
     case 'addBuff': {
-      const slot = slotOf(a.buff);
+      const slot = a.buff.layer === 'aura' || a.buff.layer === 'global' ? slotOf(a.buff) : a.side ?? slotOf(a.buff);
       if (slot === 'aura') return withSnapshot(s, { ...b, aura: a.buff });
       if (slot === 'global') return withSnapshot(s, { ...b, global: a.buff });
       return withSnapshot(s, { ...b, [slot]: [...b[slot], a.buff] });

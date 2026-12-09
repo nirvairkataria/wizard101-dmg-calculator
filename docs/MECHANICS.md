@@ -100,6 +100,43 @@ Base → heal charms (Guiding Light) → global (Sanctuary, Doom and Gloom) → 
 incoming heal → heal wards on the target (Infection). Heals in the calculator target you. Drains heal
 for `drain%` of the damage dealt, adjusted by outgoing and incoming healing.
 
+## Gambits, ramps and spellement paths
+
+A spell can carry a **gambit** (it removes what it counts) or a **ramp** (it only counts). Each one is defined by:
+
+* **what it counts:** HoTs, DoTs, blades, traps, shields, weaknesses, absorbs, positive/negative charms or
+  wards, any buff, or anything whose name contains some text. You can also limit it to one school.
+* **where it counts:** on you (the caster) or on the enemy.
+* **its type:** *needs at least N*, or *scales per item, up to a max*.
+* **its payout:** base damage becomes X, + flat damage, + % damage, or × damage (per item when it scales).
+
+A gambit is checked against the board **before anything else**. Per Final Bastion, "gambit will clear
+condition before buffs and debuffs are activated", so a shield removed by a gambit does not reduce that
+hit. Removed DoTs and HoTs come off the tracker when you press Cast. Over-time effects are taken oldest
+first, and buffs in the bubble's read order.
+
+**Thundering Jinn** ships with its Wizard101 Central text: 830 Storm damage, or remove 3 heal over time
+effects from the caster to deal 2,320. There is also a "PvP (older text)" variant: 855, ×2 with 2 HoTs on you.
+Spellement paths are saved as spell variants ("Path / variant" field → *Save to my spells*).
+
+To count HoTs that teammates put on you, add them in **Over-time effects**. Turn on *Advanced* to also
+track HoTs on the enemy, DoTs on you, and to choose which bubble a buff goes on. Effects added by hand
+tick for exactly the number you enter.
+
+## Reconciling a cast
+
+Every cast keeps a snapshot of the buffs that were on the board when it resolved. **Reconcile casts**
+lets you change that cast after the fact:
+
+* untick buffs that weren't really there
+* add ones that were (for example, the enemy went first and put up a shield; added buffs count as newest)
+* flip whether it crit
+* or type the number the game actually showed
+
+The engine then recalculates that cast, adjusts the totals and enemy HP by the difference, and updates the
+cast's DoT/HoT ticks that haven't happened yet. It does not change the current board, and ticks that already
+happened stay as logged.
+
 ## Multi-hit spells
 
 Hits like Hydra's three heads are resolved one after another. Each hit uses up the buffs it triggers,
@@ -109,6 +146,7 @@ so a universal blade is spent on the first head.
 
 * PvP crit/block formulas and the PvP resist curve. Use the manual crit values on the target for PvP.
 * Accuracy, shadow pips, and spells with side effects (self-damage, convert, steal charm).
+* Gambit payouts other than damage (e.g. "−60% weakness per charm removed"). Add the resulting buff by hand.
 * Per-target AoE differences: enter each target separately.
 
 ## Data

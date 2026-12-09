@@ -7,6 +7,8 @@ import { useStore, type SpellDraft } from '../state/store';
 import { SearchSelect, type Option } from './SearchSelect';
 import { Num, SchoolIcon, SchoolSelect } from './common';
 import { Icon } from './Icon';
+import { GambitEditor } from './GambitEditor';
+import { describeGambit } from '../engine/gambit';
 
 export const ENCHANTS: { label: string; value: number }[] = [
   { label: 'None', value: 0 },
@@ -22,6 +24,9 @@ export function draftFromSpell(sp: SpellDef): SpellDraft {
   return {
     spellId: sp.id,
     name: sp.name,
+    variant: sp.variant,
+    gambit: sp.gambit ? { ...sp.gambit } : undefined,
+    gambitOn: true,
     school: sp.school,
     isX: sp.pips === 'X',
     pips: sp.pips === 'X' ? 5 : sp.pips,
@@ -38,7 +43,7 @@ export function draftFromSpell(sp: SpellDef): SpellDraft {
 
 export function draftToSpell(d: SpellDraft, id: string): SpellDef {
   return {
-    id, name: d.name, school: d.school, pips: d.isX ? 'X' : d.pips, kind: d.hits.length || d.dotTotal ? 'damage' : 'heal',
+    id, name: d.name, variant: d.variant || undefined, gambit: d.gambit, school: d.school, pips: d.isX ? 'X' : d.pips, kind: d.hits.length || d.dotTotal ? 'damage' : 'heal',
     hits: d.hits.map(({ school, base }) => ({ school, min: base, max: base })),
     dot: d.dotTotal ? { total: d.dotTotal, rounds: d.dotRounds } : undefined,
     heal: d.heal ? { min: d.heal, max: d.heal } : undefined,
@@ -59,6 +64,7 @@ export function draftToInput(d: SpellDraft): CastInput {
     hot: d.hotTotal ? { total: d.hotTotal * m, rounds: d.hotRounds } : undefined,
     drainPct: d.drainPct || undefined,
     enchantFlat: d.enchantFlat,
+    gambit: d.gambit && d.gambitOn !== false ? d.gambit : undefined,
   };
 }
 
@@ -68,7 +74,8 @@ function SpellOption({ sp }: { sp: SpellDef }) {
   return (
     <span className="opt-row">
       <SchoolIcon school={sp.school} />
-      <span className="opt-name">{sp.name}</span>
+      <span className="opt-name">{sp.name}{sp.variant && <span className="variant"> · {sp.variant}</span>}</span>
+      {sp.gambit && <span className="badge badge-gambit" title={describeGambit(sp.gambit)}>gambit</span>}
       <span className="pips"><Icon name="pip" size={12} /> {sp.pips}</span>
       <span className="opt-meta">{parts.join(' · ')}{sp.pips === 'X' ? ' per pip' : ''}{sp.aoe ? ' · AoE' : ''}</span>
     </span>
@@ -84,9 +91,9 @@ export function SpellPanel() {
     const all = [...state.customSpells.map((s) => ({ ...s, custom: true })), ...SPELLS];
     return all.map((sp) => ({
       key: sp.id,
-      label: sp.name,
+      label: sp.name + (sp.variant ? ` (${sp.variant})` : ''),
       group: sp.custom ? 'My spells' : SCHOOL_INFO[sp.school].label,
-      search: `${sp.school} ${sp.kind} ${sp.aliases?.join(' ') ?? ''} ${sp.dot ? 'dot' : ''} ${sp.hot ? 'hot heal' : ''}`,
+      search: `${sp.school} ${sp.kind} ${sp.gambit ? 'gambit ramp' : ''} ${sp.variant ?? ''} ${sp.aliases?.join(' ') ?? ''} ${sp.dot ? 'dot' : ''} ${sp.hot ? 'hot heal' : ''}`,
       value: sp,
       render: <SpellOption sp={sp} />,
     }));
@@ -117,6 +124,7 @@ export function SpellPanel() {
         <div className="spell-editor" style={{ ['--c' as string]: SCHOOL_INFO[d.school].color }}>
           <div className="row gap wrap">
             <label className="field inline"><span>Name</span><input value={d.name} onChange={(e) => set({ name: e.target.value })} /></label>
+            <label className="field inline" title="Spellement path or variant, e.g. 'Bottom path'. Saved spells keep it."><span>Path / variant</span><input value={d.variant ?? ''} placeholder="e.g. Bottom path" style={{ width: 120 }} onChange={(e) => set({ variant: e.target.value })} /></label>
             <label className="field inline"><span>School</span><SchoolSelect value={d.school} onChange={(school) => set({ school, hits: d.hits.length === 1 ? [{ ...d.hits[0], school }] : d.hits })} /></label>
             <label className="field inline"><span>Pips</span><Num value={d.pips} min={0} width={50} onChange={(pips) => set({ pips })} /></label>
             <label className="field inline" title="X-pip spells: the numbers below are per pip and get multiplied by the pips spent">
@@ -167,6 +175,7 @@ export function SpellPanel() {
               <Num value={d.enchantFlat} width={60} onChange={(enchantFlat) => set({ enchantFlat })} title="Flat damage added by the enchantment" />
             </div>
           </div>
+          <GambitEditor draft={d} set={set} />
         </div>
       )}
     </section>

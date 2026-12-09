@@ -55,6 +55,11 @@ export function Results({ normal, crit, dmgCrit, healCrit, school, onCast }: {
         )}
       </div>
 
+      {normal.gambit && (
+        <div className={'gambit-status ' + (normal.gambit.active ? 'on' : 'off')}>
+          <b>{normal.gambit.active ? 'Gambit active' : 'Gambit not met'}</b>: {normal.gambit.summary}
+        </div>
+      )}
       <div className="row gap cast-row">
         <button className="primary" onClick={() => onCast(false)}>Cast</button>
         <button className="primary crit" onClick={() => onCast(true)}>Cast (crit)</button>

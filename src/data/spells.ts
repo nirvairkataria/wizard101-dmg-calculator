@@ -12,7 +12,7 @@ const id = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 type Opts = Partial<Omit<SpellDef, 'id' | 'name' | 'school' | 'pips' | 'kind' | 'hits'>>;
 
 function atk(name: string, school: School, pips: number | 'X', min: number, max = min, opts: Opts = {}): SpellDef {
-  return { id: id(name), name, school, pips, kind: 'damage', hits: min || max ? [{ school, min, max }] : [], ...opts };
+  return { id: id(name + (opts.variant ? ' ' + opts.variant : '')), name, school, pips, kind: 'damage', hits: min || max ? [{ school, min, max }] : [], ...opts };
 }
 function dotOnly(name: string, school: School, pips: number | 'X', total: number, rounds: number, opts: Opts = {}): SpellDef {
   return { id: id(name), name, school, pips, kind: 'damage', hits: [], dot: { total, rounds }, ...opts };
@@ -63,6 +63,15 @@ export const SPELLS: SpellDef[] = [
   atk('Triton', 'storm', 6, 795, 875),
   atk('Storm Lord', 'storm', 7, 690, 690, { aoe: true }),
   atk('Tempest', 'storm', 'X', 80, 80, { aoe: true, note: 'X pips: value is per pip.' }),
+  atk('Thundering Jinn', 'storm', 7, 830, 830, {
+    note: 'Wizard101 Central: "830 Storm damage, or remove 3 Heal over Time effects from caster to deal 2,320 Storm damage." Check against your in-game card.',
+    gambit: { side: 'you', counts: 'hot', mode: 'threshold', min: 3, max: 3, consumes: true, payout: 'setBase', amount: 2320, text: 'Remove 3 Heal over Time effects from caster: 2,320 Storm damage' },
+  }),
+  atk('Thundering Jinn', 'storm', 7, 855, 855, {
+    variant: 'PvP (older text)',
+    note: 'Final Bastion PvP list: "855 Storm damage; ×2 damage if 2 HoTs on self". Does not remove the HoTs.',
+    gambit: { side: 'you', counts: 'hot', mode: 'threshold', min: 2, max: 2, consumes: false, payout: 'multiply', amount: 2, text: '×2 damage if 2 HoTs on self' },
+  }),
 
   // ---- Myth ----
   atk('Blood Bat', 'myth', 1, 70, 110),

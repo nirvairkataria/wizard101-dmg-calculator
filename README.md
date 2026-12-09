@@ -20,9 +20,15 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   enemies. Crit chance and crit multiplier are worked out from your crit rating against the target's block
   (PvE formula), or you can enter them manually. Shields go on the enemy bubble, where pierce
   eats through them before reducing resist.
+* **Gambits, ramps and spellement paths**: give a spell a gambit (count HoTs, shields, charms … on you
+  or the enemy, with a threshold or a per-item scale, and set the payout), and save it as a path/variant.
+  Thundering Jinn is included. Gambits clear what they count before buffs apply.
 * **Result**: normal, crit and expected damage, with a full step-by-step breakdown.
 * **Round flow**: **Cast** uses up buffs and starts DoTs/HoTs. **Next round** ticks them through
-  the target's wards and counts down auras. There is also **Undo** and a combat log.
+  the target's wards and counts down auras. You can add teammates' HoTs and DoTs by hand, and turn on
+  *Advanced* to also track enemy HoTs and DoTs on you. There is also **Undo** and a combat log.
+* **Reconcile**: correct an earlier cast if you went second (for example, add the shield the enemy put up first)
+  or type in the number the game showed. Totals and DoT ticks still to come update.
 
 See [`docs/MECHANICS.md`](docs/MECHANICS.md) for the rules the calculator uses and how confident we are in each.
 

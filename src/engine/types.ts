@@ -82,9 +82,44 @@ export interface OverTime {
   rounds: number;
 }
 
+/** What a gambit/ramp counts. */
+export type GambitCount =
+  | 'hot' | 'dot'
+  | 'blade' | 'trap' | 'shield' | 'weakness' | 'absorb'
+  | 'charm+' | 'charm-' | 'ward+' | 'ward-' | 'any-buff'
+  | 'name';
+
+/**
+ * A spell's gambit (or ramp). Gambits count effects on you or the enemy and, when they consume
+ * them, clear them BEFORE the spell's own buffs/debuffs are applied.
+ */
+export interface GambitDef {
+  /** Whose side is counted. */
+  side: 'you' | 'enemy';
+  counts: GambitCount;
+  /** For counts === 'name': text the buff/effect name must contain. */
+  nameMatch?: string;
+  /** Only count effects of / affecting this school. */
+  school?: School;
+  /** threshold: needs at least `min`; perItem: scales with each item, up to `max`. */
+  mode: 'threshold' | 'perItem';
+  min: number;
+  max: number;
+  /** Gambit (removes what it counts) vs ramp (only counts). */
+  consumes: boolean;
+  /** setBase: each hit's base becomes `amount`; addFlat / addPercent: per item for perItem; multiply: × amount. */
+  payout: 'setBase' | 'addFlat' | 'addPercent' | 'multiply';
+  amount: number;
+  /** Description shown in the UI, e.g. the in-game card text. */
+  text?: string;
+}
+
 export interface SpellDef {
   id: string;
   name: string;
+  /** Spellement path / variant label, e.g. "Bottom path". */
+  variant?: string;
+  gambit?: GambitDef;
   school: School;
   /** Pip cost; 'X' spells scale with pips spent (values below are per pip). */
   pips: number | 'X';
@@ -163,12 +198,18 @@ export interface Settings {
   tcSameAsDeck: boolean;
   /** DoT ticks pass through traps/shields on the target and consume them. */
   dotTicksUseWards: boolean;
+  /** Show advanced tracking (enemy HoTs, DoTs on you, choosing which side a buff goes on). */
+  showAdvanced: boolean;
 }
 
 /** A damage- or heal-over-time effect being tracked across rounds. */
 export interface TrackedEffect {
   uid: string;
   kind: 'dot' | 'hot';
+  /** Who the effect is on. Defaults: DoT -> enemy, HoT -> you. */
+  on?: 'you' | 'enemy';
+  /** Added by hand (teammate's / enemy's effect): ticks are raw numbers, no modifiers. */
+  manual?: boolean;
   name: string;
   school: School;
   /** Remaining per-tick amounts (already including caster-side modifiers). */

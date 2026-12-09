@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { BUFFS, CATEGORY_LABEL } from '../data/buffs';
 import { SOURCES, SOURCE_BY_ID } from '../data/sources';
 import { CAST_SCHOOL_COLOR } from '../data/schools';
@@ -9,7 +9,7 @@ import { Icon } from './Icon';
 import { SearchSelect, type Option } from './SearchSelect';
 import { AffectsPicker, Num, affectsLabel } from './common';
 
-export type BuffStatus = 'used' | 'dup' | 'active' | 'idle';
+export type BuffStatus = 'used' | 'dup' | 'active' | 'gambit' | 'idle';
 
 const GROUP_ORDER: BuffDef['category'][] = ['blade', 'trap', 'shield', 'weakness', 'global', 'aura', 'absorb', 'heal-boost', 'heal-debuff'];
 
@@ -23,8 +23,8 @@ function BuffOptionRow({ def }: { def: BuffDef }) {
   );
 }
 
-export function BuffSearch() {
-  const { state, dispatch } = useStore();
+/** Searchable buff library; calls onPick with the chosen definition. */
+export function BuffPicker({ onPick, placeholder }: { onPick: (d: BuffDef) => void; placeholder?: string }) {
   const options: Option<BuffDef>[] = useMemo(
     () =>
       [...BUFFS]
@@ -39,12 +39,23 @@ export function BuffSearch() {
         })),
     [],
   );
+  return <SearchSelect options={options} placeholder={placeholder ?? 'Add a buff or debuff… (e.g. stormblade, tower, feint)'} onSelect={onPick} />;
+}
+
+export function BuffSearch() {
+  const { state, dispatch } = useStore();
+  const [side, setSide] = useState<'auto' | 'you' | 'enemy'>('auto');
   return (
-    <SearchSelect
-      options={options}
-      placeholder="Add a buff or debuff… (e.g. stormblade, tower, feint)"
-      onSelect={(def) => dispatch({ type: 'addBuff', buff: makeBuff(def, 'deck', state.settings) })}
-    />
+    <div className="row gap buff-search">
+      <div className="grow"><BuffPicker onPick={(def) => dispatch({ type: 'addBuff', buff: makeBuff(def, 'deck', state.settings), side: side === 'auto' ? undefined : side })} /></div>
+      {state.settings.showAdvanced && (
+        <select value={side} onChange={(e) => setSide(e.target.value as typeof side)} title="Which bubble the buff goes on">
+          <option value="auto">Auto side</option>
+          <option value="you">On you</option>
+          <option value="enemy">On the enemy</option>
+        </select>
+      )}
+    </div>
   );
 }
 
@@ -75,7 +86,7 @@ export function BuffRow({ buff, index, status, showOrder = true, canUp, canDown 
 }) {
   const { dispatch } = useStore();
   const update = (b: BuffInstance) => dispatch({ type: 'updateBuff', buff: b });
-  const statusLabel = { used: 'used', dup: 'duplicate, waits', active: 'applies', idle: '' }[status];
+  const statusLabel = { used: 'used', dup: 'duplicate, waits', active: 'applies', gambit: 'gambit removes', idle: '' }[status];
   return (
     <li className={`buff-row status-${status}`} style={{ ['--c' as string]: CAST_SCHOOL_COLOR[buff.castSchool] }}>
       {showOrder && <span className="order" title="Cast order (1 = cast first)">{index + 1}</span>}
@@ -104,10 +115,10 @@ export function BuffRow({ buff, index, status, showOrder = true, canUp, canDown 
   );
 }
 
-export function BuffBoard({ used, dups, active }: { used: Set<string>; dups: Set<string>; active: Set<string> }) {
+export function BuffBoard({ used, dups, active, gambit }: { used: Set<string>; dups: Set<string>; active: Set<string>; gambit: Set<string> }) {
   const { state, dispatch } = useStore();
   const b = state.battle;
-  const status = (x: BuffInstance): BuffStatus => (used.has(x.uid) ? 'used' : dups.has(x.uid) ? 'dup' : active.has(x.uid) ? 'active' : 'idle');
+  const status = (x: BuffInstance): BuffStatus => (gambit.has(x.uid) ? 'gambit' : used.has(x.uid) ? 'used' : dups.has(x.uid) ? 'dup' : active.has(x.uid) ? 'active' : 'idle');
   const list = (items: BuffInstance[], title: string, hint: string, readOrder: string) => (
     <div className="bubble">
       <h3>{title} <span className="hint">— {hint}; read {readOrder}</span></h3>
@@ -128,8 +139,8 @@ export function BuffBoard({ used, dups, active }: { used: Set<string>; dups: Set
       <p className="hint">Add buffs in the order they were cast. Pick each buff&apos;s <b>source</b>: copies of the same spell from the same source don&apos;t stack, and the extra copy waits for the next hit. Buffs marked <span className="badge badge-used">used</span> will be used up by the spell below.</p>
       <BuffSearch />
       <div className="bubbles">
-        {list(b.you, 'On you', 'blades, weaknesses, heal modifiers', ord(state.settings.charmOrder))}
-        {list(b.enemy, 'On the enemy', 'traps, shields, absorbs', ord(state.settings.wardOrder))}
+        {list(b.you, 'On you', 'blades, weaknesses, heal modifiers' + (state.settings.showAdvanced ? ', shields on you' : ''), ord(state.settings.charmOrder))}
+        {list(b.enemy, 'On the enemy', 'traps, shields, absorbs' + (state.settings.showAdvanced ? ', the enemy\u2019s own charms' : ''), ord(state.settings.wardOrder))}
       </div>
       <div className="slots">
         <div className="slot">

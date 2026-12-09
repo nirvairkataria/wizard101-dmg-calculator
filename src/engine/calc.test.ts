@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyBattle, nextRound, resolveCast, type BattleState, type CastInput, type Ctx } from './calc';
+import { addManualEffect, applyReconcile, emptyBattle, nextRound, resolveCast, type BattleState, type CastInput, type Ctx } from './calc';
 import { defaultEnemy, defaultPlayer, defaultSettings, makeBuff } from './defaults';
 import { BUFF_BY_ID } from '../data/buffs';
 import type { SourceId } from './types';
@@ -171,5 +171,93 @@ describe('over time and rounds', () => {
     const r = resolveCast(s, { name: 'Hydra', school: 'balance', hits: [{ school: 'fire', base: 230 }, { school: 'ice', base: 230 }], enchantFlat: 0 }, c, false);
     expect(r.parts[0].value).toBe(Math.floor(230 * 1.25));
     expect(r.parts[1].value).toBe(230);
+  });
+});
+
+describe('gambits', () => {
+  const jinn = (extra: Partial<import('./types').GambitDef> = {}): CastInput => ({
+    name: 'Thundering Jinn', school: 'storm', hits: [{ school: 'storm', base: 830 }], enchantFlat: 0,
+    gambit: { side: 'you', counts: 'hot', mode: 'threshold', min: 3, max: 3, consumes: true, payout: 'setBase', amount: 2320, ...extra },
+  });
+
+  it('Thundering Jinn: not enough HoTs = normal damage', () => {
+    const c = ctx();
+    let s = addManualEffect(emptyBattle(), { kind: 'hot', on: 'you', name: 'Sprite', school: 'life', perTick: 70, rounds: 4 });
+    s = addManualEffect(s, { kind: 'hot', on: 'you', name: 'Regenerate', school: 'life', perTick: 383, rounds: 3 });
+    const r = resolveCast(s, jinn(), c, false);
+    expect(r.gambit?.active).toBe(false);
+    expect(r.instantDamage).toBe(830);
+    expect(r.newState.effects).toHaveLength(2);
+  });
+
+  it('Thundering Jinn: 3 HoTs on you are removed and the base becomes 2320', () => {
+    const c = ctx();
+    let s = emptyBattle();
+    for (const n of ['Sprite', 'Regenerate', 'Sprite Swarm', 'Rebirth']) s = addManualEffect(s, { kind: 'hot', on: 'you', name: n, school: 'life', perTick: 100, rounds: 3 });
+    // A HoT on the enemy must not count.
+    s = addManualEffect(s, { kind: 'hot', on: 'enemy', name: 'Enemy Sprite', school: 'life', perTick: 100, rounds: 3 });
+    const r = resolveCast({ ...s, you: [buff(c, 'stormblade')] }, jinn(), c, false);
+    expect(r.gambit?.active).toBe(true);
+    expect(r.instantDamage).toBe(Math.floor(2320 * 1.35));
+    expect(r.newState.effects.map((e) => e.name)).toEqual(['Rebirth', 'Enemy Sprite']);
+    expect(r.record.input.hits[0].base).toBe(2320);
+  });
+
+  it('consumed shields are cleared before the hit, so they do not reduce it', () => {
+    const c = ctx();
+    const s = withBuffs([], [buff(c, 'tower-shield'), buff(c, 'storm-shield'), buff(c, 'storm-trap')]);
+    const r = resolveCast(s, storm(1000, { gambit: { side: 'enemy', counts: 'shield', mode: 'perItem', min: 1, max: 5, consumes: true, payout: 'addPercent', amount: 10 } }), c, false);
+    expect(r.gambit?.used).toBe(2);
+    expect(r.instantDamage).toBe(Math.floor(1200 * 1.4));
+    expect(r.newState.enemy).toHaveLength(0);
+  });
+
+  it('ramps count without removing', () => {
+    const c = ctx();
+    const s = withBuffs([buff(c, 'stormblade'), buff(c, 'balanceblade')]);
+    const r = resolveCast(s, storm(1000, { gambit: { side: 'you', counts: 'blade', mode: 'perItem', min: 1, max: 4, consumes: false, payout: 'addFlat', amount: 100 } }), c, false);
+    expect(r.instantDamage).toBe(Math.floor(Math.floor(1200 * 1.35) * 1.25));
+  });
+});
+
+describe('manual effects', () => {
+  it('teammate DoTs on the enemy tick raw and count as other damage; enemy HoTs count as healing', () => {
+    const c = ctx();
+    let s = addManualEffect(emptyBattle(), { kind: 'dot', on: 'enemy', name: 'Team Poison', school: 'death', perTick: 150, rounds: 2 });
+    s = addManualEffect(s, { kind: 'hot', on: 'enemy', name: 'Boss Regen', school: 'life', perTick: 500, rounds: 1 });
+    s = addManualEffect(s, { kind: 'dot', on: 'you', name: 'Boss Fire Elf', school: 'fire', perTick: 80, rounds: 1 });
+    s = nextRound(s, c).state;
+    expect(s.otherDamage).toBe(150);
+    expect(s.enemyHealed).toBe(500);
+    expect(s.damageTaken).toBe(80);
+    expect(s.damageDealt).toBe(0);
+    s = nextRound(s, c).state;
+    expect(s.effects).toHaveLength(0);
+  });
+});
+
+describe('reconcile', () => {
+  it('recomputes a past cast with a shield the enemy cast first and adjusts totals and DoT ticks', () => {
+    const c = ctx();
+    const r = resolveCast(withBuffs([buff(c, 'stormblade')]), storm(1000, { dot: { total: 300, rounds: 3 } }), c, false);
+    expect(r.newState.damageDealt).toBe(1350);
+    const rec = r.newState.casts[0];
+    const shield = buff(c, 'tower-shield');
+    const s2 = applyReconcile(r.newState, rec.id, { removeUids: [], addYou: [], addEnemy: [shield], crit: false }, c);
+    expect(s2.damageDealt).toBe(675);
+    expect(s2.casts[0].reconciled).toContain('1,350 → 675');
+    // DoT per tick unchanged (the shield was used by the hit), still 135.
+    expect(s2.effects[0].ticks).toEqual([135, 135, 135]);
+  });
+
+  it('removing a blade that was not really there lowers the DoT ticks too; actual damage overrides', () => {
+    const c = ctx();
+    const blade = buff(c, 'stormblade');
+    const r = resolveCast(withBuffs([blade]), storm(1000, { dot: { total: 300, rounds: 3 } }), c, false);
+    const s1 = nextRound(r.newState, c).state;
+    const s2 = applyReconcile(s1, s1.casts[0].id, { removeUids: [blade.uid], addYou: [], addEnemy: [], crit: false }, c);
+    expect(s2.effects[0].ticks).toEqual([100, 100]);
+    const s3 = applyReconcile(s2, s2.casts[0].id, { removeUids: [], addYou: [], addEnemy: [], crit: false, actualDamage: 1111 }, c);
+    expect(s3.casts[0].damage).toBe(1111);
   });
 });

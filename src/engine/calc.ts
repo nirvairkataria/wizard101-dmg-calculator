@@ -1,8 +1,34 @@
 import { affectsSchool, readOrder, stackKey } from './stacking';
 import { critInfo } from './crit';
+import { applyGambit, effectSide, evaluateGambit, type GambitEval } from './gambit';
 import type {
-  BuffInstance, EnemyStats, LogEntry, PlayerStats, School, Settings, Step, TrackedEffect,
+  BuffInstance, EnemyStats, GambitDef, LogEntry, PlayerStats, School, Settings, Step, TrackedEffect,
 } from './types';
+
+/** Buffs on the board at the moment a cast resolved (after any gambit removals). */
+export interface BoardSnapshot {
+  you: BuffInstance[];
+  enemy: BuffInstance[];
+  aura: BuffInstance | null;
+  global: BuffInstance | null;
+}
+
+/** One cast, kept so it can be reconciled later. */
+export interface CastRecord {
+  id: string;
+  round: number;
+  name: string;
+  /** The input actually resolved (gambit payout already applied). */
+  input: CastInput;
+  crit: boolean;
+  pre: BoardSnapshot;
+  damage: number;
+  heal: number;
+  dotUid?: string;
+  hotUid?: string;
+  gambitNote?: string;
+  reconciled?: string;
+}
 
 export interface BattleState {
   round: number;
@@ -16,10 +42,20 @@ export interface BattleState {
   log: LogEntry[];
   damageDealt: number;
   healingDone: number;
+  /** Damage on the enemy from effects you added by hand (teammates' DoTs). */
+  otherDamage: number;
+  /** Healing the enemy received from HoTs on it. */
+  enemyHealed: number;
+  /** Healing you received from HoTs added by hand (teammates' HoTs). */
+  otherHealing: number;
+  /** Damage you took from DoTs on you. */
+  damageTaken: number;
+  casts: CastRecord[];
 }
 
 export const emptyBattle = (): BattleState => ({
   round: 1, you: [], enemy: [], aura: null, global: null, effects: [], log: [], damageDealt: 0, healingDone: 0,
+  otherDamage: 0, enemyHealed: 0, otherHealing: 0, damageTaken: 0, casts: [],
 });
 
 /** A fully-resolved spell cast, after the UI has applied the user's edits and pip count. */
@@ -33,6 +69,8 @@ export interface CastInput {
   drainPct?: number;
   /** Flat bonus from a damage enchantment (Strong, Giant, Monstrous ...). Added to each hit. */
   enchantFlat: number;
+  /** Optional gambit/ramp, evaluated against the board before anything else. */
+  gambit?: GambitDef;
 }
 
 export interface Ctx {
@@ -63,6 +101,11 @@ export interface CastResult {
   usedEnemy: Set<string>;
   /** Buffs that matched but were skipped because an identical copy was already used. */
   duplicates: Set<string>;
+  /** Gambit evaluation (null when the spell has none). */
+  gambit: GambitEval | null;
+  /** Buff and effect uids the gambit removes. */
+  gambitRemoved: Set<string>;
+  record: CastRecord;
   newState: BattleState;
 }
 
@@ -225,7 +268,20 @@ function splitTicks(total: number, rounds: number): number[] {
 
 // ---------------------------------------------------------------------------------------------
 
-export function resolveCast(state: BattleState, input: CastInput, ctx: Ctx, crit: boolean): CastResult {
+export function resolveCast(state0: BattleState, input0: CastInput, ctx: Ctx, crit: boolean): CastResult {
+  // Gambits clear what they count BEFORE buffs and debuffs are applied.
+  let state = state0;
+  let input: CastInput = { ...input0, gambit: undefined };
+  let gambit: GambitEval | null = null;
+  if (input0.gambit) {
+    gambit = evaluateGambit(state0, input0.gambit, ctx.settings);
+    if (gambit.active) {
+      const rb = new Set(gambit.removeBuffs);
+      const re = new Set(gambit.removeEffects);
+      state = { ...state0, you: state0.you.filter((b) => !rb.has(b.uid)), enemy: state0.enemy.filter((b) => !rb.has(b.uid)), effects: state0.effects.filter((e) => !re.has(e.uid)) };
+      input = applyGambit(input, input0.gambit, gambit.used);
+    }
+  }
   const t: Tracker = { usedYou: new Set(), usedEnemy: new Set(), duplicates: new Set() };
   const parts: PartResult[] = [];
   const charmCache = new Map<School, BuffInstance[]>();
@@ -238,6 +294,7 @@ export function resolveCast(state: BattleState, input: CastInput, ctx: Ctx, crit
     const steps: Step[] = [];
     const stats = ctx.player.schools[h.school];
     const base = Math.max(0, h.base + input.enchantFlat + (stats.flatDamage || 0));
+    if (gambit?.active && i === 0) steps.push({ label: 'Gambit', detail: gambit.summary, value: h.base, kind: 'info' });
     steps.push({ label: 'Base damage', detail: [h.base, input.enchantFlat && `+${input.enchantFlat} enchant`, stats.flatDamage && `+${stats.flatDamage} flat`].filter(Boolean).join(' '), value: base, kind: 'base' });
     const charms = selectCharms(state.you, h.school, 'damage', ctx, t);
     charmCache.set(h.school, multiHit ? [] : charms);
@@ -265,7 +322,7 @@ export function resolveCast(state: BattleState, input: CastInput, ctx: Ctx, crit
     steps.push({ label: 'Per tick (before target)', detail: `${ticks.length} × ${ticks[0]}`, value: ticks[0], kind: 'info' });
     steps.push({ label: 'Est. per tick after resist', detail: 'future traps/shields apply when it ticks', value: perTickEst, kind: 'info' });
     parts.push({ label: `${input.name} — over time`, school, kind: 'dot', steps, value: total, estimate: dotEstimate, perTick: ticks });
-    dotEffect = { uid: newUid(), kind: 'dot', name: input.name, school, ticks, totalTicks: ticks.length, done: 0, projected: dotEstimate, pierce, crit, castRound: state.round };
+    dotEffect = { uid: newUid(), kind: 'dot', on: 'enemy', name: input.name, school, ticks, totalTicks: ticks.length, done: 0, projected: dotEstimate, pierce, crit, castRound: state.round };
   }
 
   // Healing.
@@ -304,15 +361,23 @@ export function resolveCast(state: BattleState, input: CastInput, ctx: Ctx, crit
     hotEstimate = est * ticks.length;
     steps.push({ label: 'Per tick (before incoming)', detail: `${ticks.length} × ${ticks[0]}`, value: ticks[0], kind: 'info' });
     parts.push({ label: `${input.name} — heal over time`, school: input.school, kind: 'hot', steps, value: total, estimate: hotEstimate, perTick: ticks });
-    hotEffect = { uid: newUid(), kind: 'hot', name: input.name, school: input.school, ticks, totalTicks: ticks.length, done: 0, projected: hotEstimate, pierce: 0, crit, castRound: state.round };
+    hotEffect = { uid: newUid(), kind: 'hot', on: 'you', name: input.name, school: input.school, ticks, totalTicks: ticks.length, done: 0, projected: hotEstimate, pierce: 0, crit, castRound: state.round };
   }
 
   const log: LogEntry[] = [...state.log];
   const critTxt = crit ? ' (critical)' : '';
+  if (gambit?.active) log.push({ round: state.round, text: `${input.name} gambit: ${gambit.summary}` });
   if (input.hits.length) log.push({ round: state.round, text: `${input.name}${critTxt} hit for ${fmt(instantDamage)}`, damage: instantDamage });
   if (dotEffect) log.push({ round: state.round, text: `${input.name}${critTxt} DoT applied: ${dotEffect.ticks.length} × ${fmt(dotEffect.ticks[0])} (before target modifiers)` });
   if (instantHeal) log.push({ round: state.round, text: `${input.name}${critTxt} healed ${fmt(instantHeal)}`, heal: instantHeal });
   if (hotEffect) log.push({ round: state.round, text: `${input.name}${critTxt} HoT applied: ${hotEffect.ticks.length} × ${fmt(hotEffect.ticks[0])}` });
+
+  const record: CastRecord = {
+    id: newUid(), round: state.round, name: input.name, input, crit,
+    pre: { you: state.you, enemy: state.enemy, aura: state.aura, global: state.global },
+    damage: instantDamage, heal: instantHeal, dotUid: dotEffect?.uid, hotUid: hotEffect?.uid,
+    gambitNote: gambit?.active ? gambit.summary : undefined,
+  };
 
   const newState: BattleState = {
     ...state,
@@ -322,9 +387,11 @@ export function resolveCast(state: BattleState, input: CastInput, ctx: Ctx, crit
     log,
     damageDealt: state.damageDealt + instantDamage,
     healingDone: state.healingDone + instantHeal,
+    casts: [...(state.casts ?? []), record],
   };
 
-  return { parts, instantDamage, instantHeal, dotEstimate, hotEstimate, usedYou: t.usedYou, usedEnemy: t.usedEnemy, duplicates: t.duplicates, newState };
+  const gambitRemoved = new Set([...(gambit?.active ? [...gambit.removeBuffs, ...gambit.removeEffects] : [])]);
+  return { parts, instantDamage, instantHeal, dotEstimate, hotEstimate, usedYou: t.usedYou, usedEnemy: t.usedEnemy, duplicates: t.duplicates, gambit, gambitRemoved, record, newState };
 }
 
 export interface TickReport {
@@ -342,6 +409,10 @@ export function nextRound(state: BattleState, ctx: Ctx): { state: BattleState; t
   const log = [...state.log];
   let damage = 0;
   let healing = 0;
+  let otherDamage = 0;
+  let enemyHealed = 0;
+  let otherHealing = 0;
+  let damageTaken = 0;
   const nextRoundNo = state.round + 1;
 
   const effects: TrackedEffect[] = [];
@@ -351,22 +422,30 @@ export function nextRound(state: BattleState, ctx: Ctx): { state: BattleState; t
     const t: Tracker = { usedYou: new Set(), usedEnemy: new Set(), duplicates: new Set() };
     const steps: Step[] = [{ label: 'Tick', value: tick, kind: 'base' }];
     const view: BattleState = { ...state, enemy, you };
+    const side = effectSide(e);
     let amount: number;
-    if (e.kind === 'dot') {
+    if (e.manual || (side === 'you' && e.kind === 'dot') || (side === 'enemy' && e.kind === 'hot')) {
+      // Effects added by hand, enemy HoTs and DoTs on you tick for the number entered.
+      amount = tick;
+    } else if (e.kind === 'dot') {
       amount = targetSideDamage(tick, e.school, e.pierce, view, ctx, t, steps, ctx.settings.dotTicksUseWards);
-      damage += amount;
     } else {
       amount = targetSideHeal(tick, view, ctx, t, steps, ctx.settings.dotTicksUseWards);
-      healing += amount;
     }
+    if (e.manual && side === 'enemy' && e.kind === 'dot') otherDamage += amount;
+    else if (side === 'enemy' && e.kind === 'dot') damage += amount;
+    else if (side === 'enemy') enemyHealed += amount;
+    else if (e.kind === 'dot') damageTaken += amount;
+    else if (e.manual) otherHealing += amount;
+    else healing += amount;
     enemy = enemy.filter((b) => !t.usedEnemy.has(b.uid));
     you = you.filter((b) => !t.usedYou.has(b.uid));
     reports.push({ effect: e.name, kind: e.kind, amount, steps });
     const tickNo = e.totalTicks - rest.length;
     log.push({
       round: nextRoundNo,
-      text: `${e.name} ${e.kind === 'dot' ? 'ticked for' : 'healed'} ${fmt(amount)} (${tickNo}/${e.totalTicks})`,
-      ...(e.kind === 'dot' ? { damage: amount } : { heal: amount }),
+      text: `${e.name} ${e.kind === 'dot' ? 'ticked for' : 'healed'} ${fmt(amount)} ${side === 'you' ? 'on you' : 'on the enemy'} (${tickNo}/${e.totalTicks})${e.manual ? ' [manual]' : ''}`,
+      ...(e.kind === 'dot' && side === 'enemy' ? { damage: amount } : e.kind === 'hot' && side === 'you' ? { heal: amount } : {}),
     });
     if (rest.length) effects.push({ ...e, ticks: rest, done: e.done + amount });
   }
@@ -382,9 +461,100 @@ export function nextRound(state: BattleState, ctx: Ctx): { state: BattleState; t
   log.push({ round: nextRoundNo, text: `— Round ${nextRoundNo} —` });
 
   return {
-    state: { ...state, round: nextRoundNo, enemy, you, aura, effects, log, damageDealt: state.damageDealt + damage, healingDone: state.healingDone + healing },
+    state: {
+      ...state, round: nextRoundNo, enemy, you, aura, effects, log,
+      damageDealt: state.damageDealt + damage,
+      healingDone: state.healingDone + healing,
+      otherDamage: (state.otherDamage ?? 0) + otherDamage,
+      enemyHealed: (state.enemyHealed ?? 0) + enemyHealed,
+      otherHealing: (state.otherHealing ?? 0) + otherHealing,
+      damageTaken: (state.damageTaken ?? 0) + damageTaken,
+    },
     ticks: reports,
   };
 }
 
 export const fmt = (n: number) => (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 1 }));
+
+// ---------------------------------------------------------------------------------------------
+// Manually tracked effects (teammates' DoTs/HoTs, enemy HoTs, DoTs on you).
+
+export function addManualEffect(state: BattleState, e: { kind: 'dot' | 'hot'; on: 'you' | 'enemy'; name: string; school: School; perTick: number; rounds: number }): BattleState {
+  const n = Math.max(1, Math.round(e.rounds));
+  const effect: TrackedEffect = {
+    uid: newUid(), kind: e.kind, on: e.on, manual: true, name: e.name, school: e.school,
+    ticks: Array.from({ length: n }, () => e.perTick), totalTicks: n, done: 0, projected: e.perTick * n, pierce: 0, crit: false, castRound: state.round,
+  };
+  return { ...state, effects: [...state.effects, effect], log: [...state.log, { round: state.round, text: `Added ${e.kind.toUpperCase()} ${e.name} on ${e.on === 'you' ? 'you' : 'the enemy'}: ${n} × ${fmt(e.perTick)}` }] };
+}
+
+export function removeEffect(state: BattleState, uid: string): BattleState {
+  return { ...state, effects: state.effects.filter((e) => e.uid !== uid) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reconcile: recompute an earlier cast with the board as it really was (e.g. you went second and
+// the enemy shielded first), or with the number the game actually showed.
+
+export interface ReconcileMods {
+  /** Buff uids (from the cast's snapshot) that were NOT actually there. */
+  removeUids: string[];
+  /** Buffs that were there but missing from the calculator, appended as the newest. */
+  addYou: BuffInstance[];
+  addEnemy: BuffInstance[];
+  crit: boolean;
+  /** Numbers seen in game; override the recomputed values when set. */
+  actualDamage?: number | null;
+  actualHeal?: number | null;
+}
+
+export function reconcileBoard(rec: CastRecord, mods: ReconcileMods): BoardSnapshot {
+  const rm = new Set(mods.removeUids);
+  return {
+    you: [...rec.pre.you.filter((b) => !rm.has(b.uid)), ...mods.addYou],
+    enemy: [...rec.pre.enemy.filter((b) => !rm.has(b.uid)), ...mods.addEnemy],
+    aura: rec.pre.aura && !rm.has(rec.pre.aura.uid) ? rec.pre.aura : null,
+    global: rec.pre.global && !rm.has(rec.pre.global.uid) ? rec.pre.global : null,
+  };
+}
+
+export function previewReconcile(rec: CastRecord, mods: ReconcileMods, ctx: Ctx): { result: CastResult; damage: number; heal: number } {
+  const board = reconcileBoard(rec, mods);
+  const temp: BattleState = { ...emptyBattle(), round: rec.round, ...board };
+  const result = resolveCast(temp, rec.input, ctx, mods.crit);
+  const damage = mods.actualDamage ?? result.instantDamage;
+  const heal = mods.actualHeal ?? result.instantHeal;
+  return { result, damage, heal };
+}
+
+export function applyReconcile(state: BattleState, castId: string, mods: ReconcileMods, ctx: Ctx): BattleState {
+  const rec = state.casts.find((c) => c.id === castId);
+  if (!rec) return state;
+  const { result, damage, heal } = previewReconcile(rec, mods, ctx);
+  const dDmg = damage - rec.damage;
+  const dHeal = heal - rec.heal;
+  const note = `R${rec.round} ${rec.name}: ${fmt(Math.floor(rec.damage))} → ${fmt(Math.floor(damage))}${dHeal ? `, heal ${fmt(Math.floor(rec.heal))} → ${fmt(Math.floor(heal))}` : ''}`;
+
+  // Update DoT/HoT ticks that have not happened yet.
+  const dotPart = result.parts.find((p) => p.kind === 'dot');
+  const hotPart = result.parts.find((p) => p.kind === 'hot');
+  const effects = state.effects.map((e) => {
+    const part = e.uid === rec.dotUid ? dotPart : e.uid === rec.hotUid ? hotPart : undefined;
+    if (!part?.perTick) return e;
+    const perTick = part.perTick[0];
+    return { ...e, ticks: e.ticks.map(() => perTick), crit: mods.crit, projected: e.done + perTick * e.ticks.length };
+  });
+
+  const updated: CastRecord = {
+    ...rec, crit: mods.crit, pre: reconcileBoard(rec, mods), damage, heal,
+    reconciled: (rec.reconciled ? rec.reconciled + '; ' : '') + note,
+  };
+  return {
+    ...state,
+    effects,
+    damageDealt: state.damageDealt + dDmg,
+    healingDone: state.healingDone + dHeal,
+    casts: state.casts.map((c) => (c.id === castId ? updated : c)),
+    log: [...state.log, { round: state.round, text: `Reconciled ${note}`, ...(dDmg ? { damage: dDmg } : {}), ...(dHeal ? { heal: dHeal } : {}) }],
+  };
+}
