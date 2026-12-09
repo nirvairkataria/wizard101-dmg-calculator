@@ -37,7 +37,8 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
 * **Gambits, ramps and spellement paths**: give a spell a gambit (count HoTs, shields, charms … on you
   or the enemy, with a threshold or a per-item scale, and set the payout), and save it as a path/variant.
   Thundering Jinn is included. Gambits clear what they count before buffs apply.
-* **Result**: normal, crit and expected damage, with a full step-by-step breakdown.
+* **Result**: normal and crit damage (Min / Avg / Max for a card with a damage range), with a full
+  step-by-step breakdown.
 * **Round flow**: **Cast** uses up buffs and starts DoTs/HoTs. **Next round** ticks them through
   the target's wards and counts down auras. HoTs and DoTs on you are listed under your buffs, and those on
   an enemy in Target, each with a big rounds-left counter. Add teammates' (or the enemy's) by hand there.
@@ -45,6 +46,7 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
 * **Damage ranges**: give any hit of a custom spell a min–max range (**± range**). The calculator aims at
   the middle, or pick min/avg/max. When you **Cast** a spell with a range, a popup asks what each enemy
   actually took, or its health now, so the health bars match the game (turn this off in Rules & settings).
+  The **Reconcile** button next to Cast opens the same popup for any spell, with an "It crit" toggle.
 * **Reconcile**: correct an earlier cast if you went second (for example, add the shield the enemy put up first)
   or type in the number the game showed. Totals and DoT ticks still to come update.
 

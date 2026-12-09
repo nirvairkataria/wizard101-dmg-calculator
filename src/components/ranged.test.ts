@@ -21,6 +21,7 @@ describe('custom spells with a damage range', () => {
     expect(draftToSpell(d, 'custom-x').hits[0]).toMatchObject({ min: 400, max: 500 });
     expect(draftToInput(d, 'min').hits[0].base).toBe(400);
     expect(draftToInput(d, 'max').hits[0].base).toBe(500);
+    expect(draftToInput({ ...d, hits: [{ ...d.hits[0], base: 500 }] }, 'avg').hits[0].base).toBe(450);
   });
 
   it('a fixed hit saves as its value', () => {

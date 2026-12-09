@@ -59,10 +59,10 @@ export function draftToSpell(d: SpellDraft, id: string): SpellDef {
 /** Does any hit have a damage range (so the real hit can differ from the calculated one)? */
 export const isRanged = (d: SpellDraft | null) => !!d?.hits.some((h) => h.max > h.min);
 
-/** The cast input; `pick` uses the low or high end of every ranged hit instead of its chosen value. */
-export function draftToInput(d: SpellDraft, pick?: 'min' | 'max'): CastInput {
+/** The cast input; `pick` uses the low end, middle or high end of every ranged hit instead of its chosen value. */
+export function draftToInput(d: SpellDraft, pick?: 'min' | 'avg' | 'max'): CastInput {
   const m = d.isX ? Math.max(0, d.pips) : 1;
-  const baseOf = (h: SpellDraft['hits'][number]) => (pick && h.max > h.min ? h[pick] : h.base);
+  const baseOf = (h: SpellDraft['hits'][number]) => (!pick || h.max <= h.min ? h.base : pick === 'avg' ? Math.round((h.min + h.max) / 2) : h[pick]);
   return {
     name: d.name,
     school: d.school,

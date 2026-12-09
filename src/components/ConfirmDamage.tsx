@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmt, type BattleState, type MultiResult } from '../engine/calc';
 import { focusedFoe, useStore, type AppState } from '../state/store';
 import { hpLeft } from './Foes';
@@ -12,6 +12,9 @@ interface Row {
   /** Health before this cast, when the enemy's max health is known. */
   hpBefore: number | null;
 }
+
+/** A cast worked out as chosen, and at the low end, middle and high end of its damage range. */
+export interface CastSet { cast: MultiResult; lo: MultiResult; avg: MultiResult; hi: MultiResult }
 
 export function confirmRows(state: AppState, cast: MultiResult, lo: MultiResult, hi: MultiResult): Row[] {
   const before = new Set(state.battle.casts.map((c) => c.id));
@@ -29,15 +32,18 @@ export function confirmRows(state: AppState, cast: MultiResult, lo: MultiResult,
 }
 
 /**
- * After casting a spell with a damage range: type what each enemy actually took, or its health
- * now, so its health bar matches the game.
+ * Cast, then type what each enemy actually took (or its health now) so its health bar matches the
+ * game. Opens on Cast for a card with a damage range, or from the Reconcile button for any spell.
  */
-export function ConfirmDamage({ cast, lo, hi, crit, onClose }: { cast: MultiResult; lo: MultiResult; hi: MultiResult; crit: boolean; onClose: () => void }) {
+export function ConfirmDamage({ sets, crit: crit0, ask, onClose }: { sets: { normal: CastSet; crit: CastSet }; crit: boolean; ask: 'ranged' | 'reconcile'; onClose: () => void }) {
   const { state, dispatch } = useStore();
-  const [rows] = useState(() => confirmRows(state, cast, lo, hi));
-  const [dmg, setDmg] = useState<Record<string, number | ''>>(() => Object.fromEntries(rows.map((r) => [r.castId, r.calc])));
+  const [crit, setCrit] = useState(crit0);
+  const { cast, lo, hi } = crit ? sets.crit : sets.normal;
+  const rows = useMemo(() => confirmRows(state, cast, lo, hi), [state, cast, lo, hi]);
+  const [dmg, setDmg] = useState<Record<string, number | ''>>({});
   const first = useRef<HTMLInputElement>(null);
-  useEffect(() => first.current?.select(), []);
+  useEffect(() => first.current?.select(), [crit]);
+  const valueOf = (r: Row) => dmg[r.castId] ?? r.calc;
 
   const castAs = (battle: BattleState, actual: Record<string, number> = {}) => {
     dispatch(Object.keys(actual).length ? { type: 'castConfirmed', battle, actual } : { type: 'battle', battle });
@@ -46,28 +52,35 @@ export function ConfirmDamage({ cast, lo, hi, crit, onClose }: { cast: MultiResu
   const confirm = () => {
     const actual: Record<string, number> = {};
     for (const r of rows) {
-      const v = dmg[r.castId];
+      const v = valueOf(r);
       if (v !== '' && v !== r.calc) actual[r.castId] = v;
     }
     castAs(cast.newState, actual);
   };
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') onClose();
-    if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) confirm();
+    if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement) && !(e.target instanceof HTMLInputElement && e.target.type === 'checkbox')) confirm();
   };
+  const spell = cast.newState.casts.at(-1)?.input.name.split(' → ')[0] ?? 'This spell';
 
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal card" role="dialog" aria-modal="true" aria-labelledby="confirm-title" onKeyDown={keys}>
-        <h2 id="confirm-title">How much did it do?{crit && <span className="tag crit-tag"> crit</span>}</h2>
-        <p className="hint">{cast.newState.casts.at(-1)?.input.name.split(' → ')[0]} has a damage range, so the real hit may differ from the calculated one. Type the damage shown in game, or the enemy's health now.</p>
+        <h2 id="confirm-title">How much did it do?</h2>
+        <p className="hint">{ask === 'ranged'
+          ? <>{spell} has a damage range, so the real hit may differ from the calculated one. Type the damage shown in game, or the enemy's health now.</>
+          : <>Cast {spell} with the damage the game showed. Type it, or the enemy's health now.</>}</p>
+        <label className="field inline crit-toggle">
+          <input type="checkbox" checked={crit} onChange={(e) => { setCrit(e.target.checked); setDmg({}); }} /> <span>It crit</span>
+        </label>
         <table className="confirm-table">
           <thead>
             <tr><th>Enemy</th><th>Possible</th><th>Damage</th><th>Health now</th></tr>
           </thead>
           <tbody>
+            {rows.length === 0 && <tr><td colSpan={4} className="muted">No enemy takes damage from this cast.</td></tr>}
             {rows.map((r, i) => {
-              const v = dmg[r.castId];
+              const v = valueOf(r);
               const n = v === '' ? r.calc : v;
               const off = n < r.lo || n > r.hi;
               return (
@@ -77,7 +90,7 @@ export function ConfirmDamage({ cast, lo, hi, crit, onClose }: { cast: MultiResu
                   <td>
                     <input ref={i === 0 ? first : undefined} type="number" min={0} value={v} aria-label={`Damage to ${r.name}`} style={{ width: 90 }}
                       onChange={(e) => setDmg({ ...dmg, [r.castId]: e.target.value === '' ? '' : Math.max(0, Number(e.target.value)) })} />
-                    {off && <div className="hint warn">Outside the range: check the buffs, or fix them later in Reconcile.</div>}
+                    {off && <div className="hint warn">{r.lo === r.hi ? 'Differs from the calculation' : 'Outside the range'}: a buff may be missing or extra. You can fix that later in Reconcile casts.</div>}
                   </td>
                   <td>
                     {r.hpBefore === null ? <span className="muted" title="Set the enemy's max health to use this">—</span> : (

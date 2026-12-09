@@ -347,3 +347,11 @@ tr.removing td { opacity: .6; }
 .modal-actions { gap: 8px; justify-content: flex-end; margin-top: 8px; }
 .crit-tag { --c: #d08a3c; color: #e0a050; margin-left: 8px; font-size: 12px; vertical-align: middle; }
 .muted { color: var(--muted); }
+.t-range { display: flex; gap: 10px; align-items: flex-end; font-weight: 700; color: var(--text); font-size: 15px; }
+.t-range > span { display: flex; flex-direction: column; line-height: 1.1; }
+.t-range small { font-size: 10px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.t-range .mid { font-size: 22px; }
+.total.crit .t-range { color: var(--warn); }
+.t-using { margin: 2px 0 0; font-size: 11px; }
+.reconcile-btn { border-color: var(--gold); color: var(--gold); font-weight: 600; }
+.crit-toggle { margin: 0 0 4px; }

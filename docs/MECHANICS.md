@@ -160,7 +160,9 @@ Many cards deal a range (for example 405–465), and the game rolls a value in i
 value you pick (the middle by default) and shows the possible spread for each enemy by resolving the spell
 once with every ranged hit at its low end and once at its high end, with the same buffs and crit.
 
-After a cast with a range, **Confirm** sets each enemy's instant damage to the number you type, or to
+The Result shows the total hit at the low end, middle and high end (Min / Avg / Max), for normal and crit.
+
+After a cast with a range, or from the **Reconcile** button next to Cast (any spell), **Confirm** sets each enemy's instant damage to the number you type, or to
 health before minus the health you type. Only that cast's instant damage changes: the buffs it used, the
 crit, and any DoT stay as calculated. The cast and the correction are one **Undo** step. A number outside
 the possible spread usually means a buff was missing or extra; fix that with Reconcile.

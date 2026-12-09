@@ -9,7 +9,9 @@ import { BuffBoard } from './BuffBoard';
 import { EnemyPanel } from './EnemyPanel';
 import { Results } from './Results';
 import { SpellPanel, draftToInput, isRanged } from './SpellPanel';
-import { ConfirmDamage } from './ConfirmDamage';
+import { ConfirmDamage, type CastSet } from './ConfirmDamage';
+
+const totals = (r: CastSet): [number, number, number] => [r.lo.instantDamage, r.avg.instantDamage, r.hi.instantDamage];
 import { CombatLog, RoundBar } from './Tracker';
 import { Reconcile } from './Reconcile';
 
@@ -17,20 +19,33 @@ export function CalculatorPage() {
   const { state, dispatch } = useStore();
   const ctx = ctxOf(state);
   const input = state.draft ? draftToInput(state.draft) : null;
-  const [confirming, setConfirming] = useState<null | { crit: boolean }>(null);
+  const [confirming, setConfirming] = useState<null | { crit: boolean; ask: 'ranged' | 'reconcile' }>(null);
+  const ranged = isRanged(state.draft);
 
   const preview = useMemo(() => {
-    if (!input) return null;
+    if (!input || !state.draft) return null;
     const { targets, primary } = castTargets(state, input);
-    return { normal: resolveTargets(state.battle, input, ctx, false, targets, primary), crit: resolveTargets(state.battle, input, ctx, true, targets, primary) };
+    // A card with a damage range is also worked out at its low end, middle and high end.
+    const run = (crit: boolean): CastSet => {
+      const cast = resolveTargets(state.battle, input, ctx, crit, targets, primary);
+      if (!ranged) return { cast, lo: cast, avg: cast, hi: cast };
+      const at = (pick: 'min' | 'avg' | 'max') => resolveTargets(state.battle, draftToInput(state.draft!, pick), ctx, crit, targets, primary);
+      return { cast, lo: at('min'), avg: at('avg'), hi: at('max') };
+    };
+    const n = run(false);
+    const c = run(true);
+    return { normal: n.cast, crit: c.cast, sets: { normal: n, crit: c } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.battle, state.draft, state.player, state.foes, state.aoeSkip, state.settings]);
 
   // Each target's own crit chance (block rating, Conviction), for the expected damage.
+  const span = (r: CastSet, uid: string): [number, number] => [r.lo, r.hi].map((x) => x.targets.find((t) => t.foe.uid === uid)?.damage ?? 0) as [number, number];
   const perTarget = preview && input ? preview.normal.targets.map((t, i) => ({
     foe: t.foe,
     normal: t.damage,
     crit: preview.crit.targets[i]?.damage ?? t.damage,
+    range: ranged ? span(preview.sets.normal, t.foe.uid) : undefined,
+    critRange: ranged ? span(preview.sets.crit, t.foe.uid) : undefined,
     dot: t.dotEstimate,
     chance: critInfo({ ...ctx, enemy: t.foe }, input.school, 'damage', { ...state.battle, ...bubbleOf(state.battle, t.foe.uid) }).chance,
   })) : [];
@@ -68,16 +83,16 @@ export function CalculatorPage() {
               healCrit={critInfo(ctx, input.school, 'healing', b)}
               perTarget={perTarget}
               picker={<TargetPicker input={input} />}
-              onCast={(crit) => (state.settings.confirmRanged && isRanged(state.draft)
-                ? setConfirming({ crit })
+              range={ranged ? { normal: totals(preview.sets.normal), crit: totals(preview.sets.crit) } : undefined}
+              onCast={(crit) => (state.settings.confirmRanged && ranged
+                ? setConfirming({ crit, ask: 'ranged' })
                 : dispatch({ type: 'battle', battle: (crit ? preview.crit : preview.normal).newState }))}
+              onReconcile={() => setConfirming({ crit: false, ask: 'reconcile' })}
             />
           )}
-          {confirming && preview && state.draft && (() => {
-            const { targets, primary } = castTargets(state, input!);
-            const at = (pick: 'min' | 'max') => resolveTargets(state.battle, draftToInput(state.draft!, pick), ctx, confirming.crit, targets, primary);
-            return <ConfirmDamage cast={confirming.crit ? preview.crit : preview.normal} lo={at('min')} hi={at('max')} crit={confirming.crit} onClose={() => setConfirming(null)} />;
-          })()}
+          {confirming && preview && (
+            <ConfirmDamage sets={preview.sets} crit={confirming.crit} ask={confirming.ask} onClose={() => setConfirming(null)} />
+          )}
           <Reconcile />
           <CombatLog />
         </div>
