@@ -1,10 +1,10 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { BUFFS, CATEGORY_LABEL } from '../data/buffs';
 import { customBuffDefs } from '../data/customBuff';
 import { SOURCES, SOURCE_BY_ID } from '../data/sources';
 import { CAST_SCHOOL_COLOR } from '../data/schools';
 import { makeBuff } from '../engine/defaults';
-import type { BuffDef, BuffInstance, SourceId } from '../engine/types';
+import type { BuffDef, BuffInstance, BuffPreset, SourceId } from '../engine/types';
 import { slotOf, useStore } from '../state/store';
 import { Icon } from './Icon';
 import { SearchSelect, type Option } from './SearchSelect';
@@ -135,13 +135,70 @@ export function BuffRow({ buff, index, status, showOrder = true, canUp, canDown 
   );
 }
 
+const presetId = (name: string) => 'preset-' + name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+function presetSummary(p: BuffPreset) {
+  const names = [...p.buffs, ...(p.aura ? [p.aura] : [])].map((x) => `${x.name} ${x.flat ? x.value : `${x.value > 0 ? '+' : ''}${x.value}%`}`);
+  return names.join(', ') || 'empty';
+}
+
+/** Save what's on your bubble (and your aura) under a name, and load it back in one click. */
+export function PresetBar() {
+  const { state, dispatch } = useStore();
+  const b = state.battle;
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const [replace, setReplace] = useState(false);
+  const presets = state.buffPresets;
+  const nothing = b.you.length === 0 && !b.aura;
+  const existing = presets.find((p) => p.id === presetId(name));
+  const save = () => {
+    if (!name.trim() || nothing) return;
+    dispatch({ type: 'savePreset', preset: { id: presetId(name), name: name.trim(), buffs: b.you, aura: b.aura } });
+    setNaming(false);
+    setName('');
+  };
+  return (
+    <div className="preset-bar">
+      <span className="preset-label">Presets</span>
+      {presets.length === 0 && !naming && <span className="hint">Set up the buffs on you, then save them to load in one click next time.</span>}
+      {presets.map((p) => (
+        <span key={p.id} className="preset-chip">
+          <button className="preset-load" title={`${replace ? 'Replace your buffs with' : 'Add'}: ${presetSummary(p)}`} onClick={() => dispatch({ type: 'applyPreset', preset: p, replace })}>
+            {p.name} <span className="count">{p.buffs.length + (p.aura ? 1 : 0)}</span>
+          </button>
+          <button className="preset-del" title={`Delete preset “${p.name}”`} onClick={() => { if (confirm(`Delete preset “${p.name}”?`)) dispatch({ type: 'deletePreset', id: p.id }); }}>✕</button>
+        </span>
+      ))}
+      {presets.length > 0 && (
+        <label className="check" title="Off: the preset's buffs go after the ones already on you. On: they replace them.">
+          <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} /> replace
+        </label>
+      )}
+      {naming ? (
+        <span className="preset-save">
+          <input autoFocus value={name} placeholder="Preset name, e.g. Storm opener" list="preset-names"
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setNaming(false); }} />
+          <datalist id="preset-names">{presets.map((p) => <option key={p.id} value={p.name} />)}</datalist>
+          <button className="mini" disabled={!name.trim()} onClick={save}>{existing ? 'Overwrite' : 'Save'}</button>
+          <button className="mini ghost" onClick={() => setNaming(false)}>Cancel</button>
+        </span>
+      ) : (
+        <button className="mini ghost" disabled={nothing} title={nothing ? 'Add buffs on you (or an aura) first' : 'Save the buffs on you and your aura as a preset'} onClick={() => { setNaming(true); setName(''); }}>+ Save current</button>
+      )}
+    </div>
+  );
+}
+
 export function BuffBoard({ used, dups, active, gambit }: { used: Set<string>; dups: Set<string>; active: Set<string>; gambit: Set<string> }) {
   const { state, dispatch } = useStore();
   const b = state.battle;
   const status = (x: BuffInstance): BuffStatus => (gambit.has(x.uid) ? 'gambit' : used.has(x.uid) ? 'used' : dups.has(x.uid) ? 'dup' : active.has(x.uid) ? 'active' : 'idle');
-  const list = (items: BuffInstance[], title: string, hint: string, readOrder: string) => (
+  const list = (items: BuffInstance[], title: string, hint: string, readOrder: string, extra?: ReactNode) => (
     <div className="bubble">
       <h3>{title} <span className="hint">— {hint}; read {readOrder}</span></h3>
+      {extra}
       {items.length === 0 ? <p className="empty">Nothing here yet.</p> : (
         <ol className="buff-list">
           {items.map((x, i) => <BuffRow key={x.uid} buff={x} index={i} status={status(x)} canUp={i > 0} canDown={i < items.length - 1} />)}
@@ -159,7 +216,7 @@ export function BuffBoard({ used, dups, active, gambit }: { used: Set<string>; d
       <p className="hint">Add buffs in the order they were cast. Pick each buff&apos;s <b>source</b>: copies of the same spell from the same source don&apos;t stack, and the extra copy waits for the next hit. Buffs marked <span className="badge badge-used">used</span> will be used up by the spell below.</p>
       <BuffSearch />
       <div className="bubbles">
-        {list(b.you, 'On you', 'blades, weaknesses, heal modifiers' + (state.settings.showAdvanced ? ', shields on you' : ''), ord(state.settings.charmOrder))}
+        {list(b.you, 'On you', 'blades, weaknesses, heal modifiers' + (state.settings.showAdvanced ? ', shields on you' : ''), ord(state.settings.charmOrder), <PresetBar />)}
         {list(b.enemy, 'On the enemy', 'traps, shields, absorbs' + (state.settings.showAdvanced ? ', the enemy\u2019s own charms' : ''), ord(state.settings.wardOrder))}
       </div>
       <div className="slots">

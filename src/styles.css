@@ -252,3 +252,17 @@ tr.removing td { opacity: .6; }
 /* Two icons read as one stat, e.g. health + arrow for incoming/outgoing healing. */
 .icon-pair { display: inline-flex; align-items: center; gap: 1px; vertical-align: middle; }
 .custom-opt .tag { margin-left: 8px; color: var(--gold); border-color: var(--gold); }
+
+/* Buff presets on your bubble */
+.preset-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12px; }
+.preset-bar .hint { margin: 0; }
+.preset-label { color: var(--muted); font-weight: 600; }
+.preset-chip { display: inline-flex; border: 1px solid var(--gold); border-radius: 12px; overflow: hidden; }
+.preset-chip button { border: 0; border-radius: 0; background: rgba(232,196,106,.12); color: var(--gold); padding: 1px 8px; font-size: 12px; }
+.preset-chip button:hover { background: rgba(232,196,106,.25); }
+.preset-chip .preset-del { padding: 1px 6px; color: var(--muted); border-left: 1px solid rgba(232,196,106,.4); }
+.preset-chip .preset-del:hover { color: #e66; }
+.preset-chip .count { opacity: .7; font-size: 11px; margin-left: 2px; }
+.preset-save { display: inline-flex; gap: 4px; align-items: center; }
+.preset-save input { width: 190px; font-size: 12px; }
+.preset-bar .check { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); }

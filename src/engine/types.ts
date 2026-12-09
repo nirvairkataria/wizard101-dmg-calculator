@@ -191,6 +191,15 @@ export interface SavedEnemy extends EnemyStats {
   id: string;
 }
 
+/** A saved set of buffs on yourself (blades, weaknesses, heal modifiers and an optional aura). */
+export interface BuffPreset {
+  id: string;
+  name: string;
+  /** In cast order, as they were on your bubble. */
+  buffs: BuffInstance[];
+  aura?: BuffInstance | null;
+}
+
 export interface Settings {
   /** Order charms on your bubble are read in. */
   charmOrder: 'fifo' | 'lifo';

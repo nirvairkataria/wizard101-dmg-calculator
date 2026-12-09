@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
-import { addManualEffect, applyReconcile, emptyBattle, nextRound, removeEffect, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
+import { addManualEffect, applyReconcile, emptyBattle, newUid, nextRound, removeEffect, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
 import { defaultEnemy, defaultPlayer, defaultSettings } from '../engine/defaults';
-import type { BuffInstance, EnemyStats, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef } from '../engine/types';
+import type { BuffInstance, BuffPreset, EnemyStats, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef } from '../engine/types';
 
 /** Editable copy of the selected spell (all numbers can be overridden by the user). */
 export interface SpellDraft {
@@ -33,6 +33,7 @@ export interface AppState {
   draft: SpellDraft | null;
   customSpells: SpellDef[];
   savedEnemies: SavedEnemy[];
+  buffPresets: BuffPreset[];
 }
 
 export type Action =
@@ -55,7 +56,10 @@ export type Action =
   | { type: 'saveSpell'; spell: SpellDef }
   | { type: 'deleteSpell'; id: string }
   | { type: 'saveEnemy'; enemy: SavedEnemy }
-  | { type: 'deleteEnemy'; id: string };
+  | { type: 'deleteEnemy'; id: string }
+  | { type: 'savePreset'; preset: BuffPreset }
+  | { type: 'deletePreset'; id: string }
+  | { type: 'applyPreset'; preset: BuffPreset; replace: boolean };
 
 const KEY = 'w101-dmg-calc:v1';
 /** Bump when a default changes in a way saved settings should pick up. */
@@ -63,7 +67,7 @@ const DATA_VERSION = 2;
 
 function load(): AppState {
   const base: AppState = {
-    player: defaultPlayer(), enemy: defaultEnemy(), settings: defaultSettings(), battle: emptyBattle(), history: [], draft: null, customSpells: [], savedEnemies: [],
+    player: defaultPlayer(), enemy: defaultEnemy(), settings: defaultSettings(), battle: emptyBattle(), history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [],
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -108,6 +112,17 @@ function mapBuff(battle: BattleState, uid: string, f: (list: BuffInstance[]) => 
     ...battle,
     you: battle.you.some((b) => b.uid === uid) ? f(battle.you) : battle.you,
     enemy: battle.enemy.some((b) => b.uid === uid) ? f(battle.enemy) : battle.enemy,
+  };
+}
+
+/** Copy a preset onto your bubble with fresh ids, after what's there or in place of it. */
+export function applyPreset(b: BattleState, p: BuffPreset, replace: boolean): BattleState {
+  const fresh = (x: BuffInstance): BuffInstance => ({ ...x, uid: newUid() });
+  const buffs = p.buffs.map(fresh);
+  return {
+    ...b,
+    you: replace ? buffs : [...b.you, ...buffs],
+    aura: p.aura ? fresh(p.aura) : replace ? null : b.aura,
   };
 }
 
@@ -158,6 +173,9 @@ function reducer(s: AppState, a: Action): AppState {
     case 'deleteSpell': return { ...s, customSpells: s.customSpells.filter((x) => x.id !== a.id) };
     case 'saveEnemy': return { ...s, savedEnemies: [...s.savedEnemies.filter((x) => x.id !== a.enemy.id), a.enemy].sort((x, y) => x.name.localeCompare(y.name)) };
     case 'deleteEnemy': return { ...s, savedEnemies: s.savedEnemies.filter((x) => x.id !== a.id) };
+    case 'savePreset': return { ...s, buffPresets: [...s.buffPresets.filter((x) => x.id !== a.preset.id), a.preset].sort((x, y) => x.name.localeCompare(y.name)) };
+    case 'deletePreset': return { ...s, buffPresets: s.buffPresets.filter((x) => x.id !== a.id) };
+    case 'applyPreset': return withSnapshot(s, applyPreset(b, a.preset, a.replace));
   }
 }
 
