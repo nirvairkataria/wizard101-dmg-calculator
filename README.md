@@ -39,8 +39,9 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   Thundering Jinn is included. Gambits clear what they count before buffs apply.
 * **Result**: normal, crit and expected damage, with a full step-by-step breakdown.
 * **Round flow**: **Cast** uses up buffs and starts DoTs/HoTs. **Next round** ticks them through
-  the target's wards and counts down auras. You can add teammates' HoTs and DoTs by hand, and turn on
-  *Advanced* to also track enemy HoTs and DoTs on you. There is also **Undo** and a combat log.
+  the target's wards and counts down auras. HoTs and DoTs on you are listed under your buffs, and those on
+  an enemy in Target, each with a big rounds-left counter. Add teammates' (or the enemy's) by hand there.
+  There is also **Undo** and a combat log.
 * **Reconcile**: correct an earlier cast if you went second (for example, add the shield the enemy put up first)
   or type in the number the game showed. Totals and DoT ticks still to come update.
 

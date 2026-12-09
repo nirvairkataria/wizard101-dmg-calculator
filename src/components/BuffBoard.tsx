@@ -7,6 +7,7 @@ import { makeBuff } from '../engine/defaults';
 import type { BuffDef, BuffInstance, BuffPreset, SourceId } from '../engine/types';
 import { focusedFoe, slotOf, useStore } from '../state/store';
 import { FoeTabs } from './Foes';
+import { EffectSection } from './Effects';
 import { Icon } from './Icon';
 import { SearchSelect, type Option } from './SearchSelect';
 import { AffectsPicker, Num, affectsLabel } from './common';
@@ -273,12 +274,19 @@ export function BuffBoard({ used, dups, active, gambit }: { used: Set<string>; d
     <section className="card">
       <div className="card-head">
         <h2>Buffs & debuffs</h2>
-        <button className="ghost" onClick={() => dispatch({ type: 'clearBuffs' })}>Clear all</button>
+        <div className="row gap">
+          <label className="field inline small" title="Pick which side a buff goes on, and show shields on you and the enemy's own charms">
+            <input type="checkbox" checked={state.settings.showAdvanced} onChange={(e) => dispatch({ type: 'settings', settings: { ...state.settings, showAdvanced: e.target.checked } })} />
+            <span>Advanced</span>
+          </label>
+          <button className="ghost" onClick={() => dispatch({ type: 'clearBuffs' })}>Clear all</button>
+        </div>
       </div>
       <p className="hint">Add buffs in the order they were cast. Pick each buff&apos;s <b>source</b>: copies of the same spell from the same source don&apos;t stack, and the extra copy waits for the next hit. Buffs marked <span className="badge badge-used">used</span> will be used up by the spell below.</p>
       <BuffSearch />
       <div className="bubbles">
         {list(b.you, 'On you', 'blades, weaknesses, heal modifiers' + (state.settings.showAdvanced ? ', shields on you' : ''), ord(state.settings.charmOrder), <PresetBar />)}
+        <EffectSection on="you" removing={gambit} />
         {list(b.enemy, several ? `On ${focusedFoe(state).name}` : 'On the enemy', 'traps, shields, absorbs' + (state.settings.showAdvanced ? ', the enemy\u2019s own charms' : ''), ord(state.settings.wardOrder), several ? <FoeTabs /> : undefined)}
       </div>
       <div className="slots">

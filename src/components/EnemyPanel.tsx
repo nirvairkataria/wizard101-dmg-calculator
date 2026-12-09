@@ -3,6 +3,7 @@ import { SCHOOLS, type EnemyStats, type School } from '../engine/types';
 import { SCHOOL_INFO } from '../data/schools';
 import { ctxOf, focusedFoe, useStore } from '../state/store';
 import { FoeTabs } from './Foes';
+import { EffectSection } from './Effects';
 import { Num, SchoolIcon } from './common';
 import { Icon } from './Icon';
 import { defaultEnemy } from '../engine/defaults';
@@ -31,7 +32,7 @@ function ManualToggle({ label, value, onChange, auto, suffix, step }: {
   );
 }
 
-export function EnemyPanel({ focus, enemyAuraActive = false }: { focus: School[]; enemyAuraActive?: boolean }) {
+export function EnemyPanel({ focus, enemyAuraActive = false, removing = new Set() }: { focus: School[]; enemyAuraActive?: boolean; removing?: Set<string> }) {
   const { state, dispatch } = useStore();
   const e = focusedFoe(state);
   const set = (patch: Partial<EnemyStats>) => dispatch({ type: 'enemy', enemy: { ...e, ...patch } });
@@ -88,6 +89,7 @@ export function EnemyPanel({ focus, enemyAuraActive = false }: { focus: School[]
       {imported && <p className="hint ok import-note">✓ {imported} <button className="mini ghost" onClick={() => setImported(null)}>✕</button></p>}
 
       <EnemyAuraSlot active={enemyAuraActive} />
+      <EffectSection on="enemy" removing={removing} />
 
       <div className="crit-box">
         <div className="row gap wrap">

@@ -135,9 +135,10 @@ first, and buffs in the bubble's read order.
 effects from the caster to deal 2,320. There is also a "PvP (older text)" variant: 855, ×2 with 2 HoTs on you.
 Spellement paths are saved as spell variants ("Path / variant" field → *Save to my spells*).
 
-To count HoTs that teammates put on you, add them in **Over-time effects**. Turn on *Advanced* to also
-track HoTs on the enemy, DoTs on you, and to choose which bubble a buff goes on. Effects added by hand
-tick for exactly the number you enter.
+To count HoTs that teammates put on you, add them with **+ Add by hand** under **Over time on you**
+(in Buffs & debuffs). DoTs and HoTs on an enemy are added the same way under **Over time on …** in Target.
+Effects added by hand tick for exactly the number you enter. Turn on *Advanced* (Buffs & debuffs) to choose
+which bubble a buff goes on.
 
 ## Reconciling a cast
 

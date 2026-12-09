@@ -9,7 +9,7 @@ import { BuffBoard } from './BuffBoard';
 import { EnemyPanel } from './EnemyPanel';
 import { Results } from './Results';
 import { SpellPanel, draftToInput } from './SpellPanel';
-import { CombatLog, RoundBar, Tracker } from './Tracker';
+import { CombatLog, RoundBar } from './Tracker';
 import { Reconcile } from './Reconcile';
 
 export function CalculatorPage() {
@@ -53,7 +53,7 @@ export function CalculatorPage() {
       <div className="calc-grid">
         <div className="col">
           <BuffBoard gambit={preview?.normal.gambitRemoved ?? new Set()} used={new Set([...(preview?.normal.usedYou ?? []), ...(preview?.normal.usedEnemy ?? [])])} dups={preview?.normal.duplicates ?? new Set()} active={active} />
-          <EnemyPanel focus={schools} enemyAuraActive={!!b.enemyAura && active.has(b.enemyAura.uid)} />
+          <EnemyPanel focus={schools} enemyAuraActive={!!b.enemyAura && active.has(b.enemyAura.uid)} removing={preview?.normal.gambitRemoved ?? new Set()} />
         </div>
         <div className="col">
           <SpellPanel />
@@ -69,7 +69,6 @@ export function CalculatorPage() {
               onCast={(crit) => dispatch({ type: 'battle', battle: (crit ? preview.crit : preview.normal).newState })}
             />
           )}
-          <Tracker removing={preview?.normal.gambitRemoved ?? new Set()} />
           <Reconcile />
           <CombatLog />
         </div>

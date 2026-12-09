@@ -1,11 +1,6 @@
-import { useState } from 'react';
 import { damageOn, fmt } from '../engine/calc';
-import { effectSide } from '../engine/gambit';
-import { SCHOOL_INFO } from '../data/schools';
-import type { School, TrackedEffect } from '../engine/types';
 import { focusedFoe, useStore } from '../state/store';
 import { Icon } from './Icon';
-import { Num, SchoolSelect } from './common';
 
 export function RoundBar() {
   const { state, dispatch } = useStore();
@@ -45,95 +40,6 @@ export function RoundBar() {
         <button onClick={() => dispatch({ type: 'undo' })} disabled={!state.history.length}>Undo</button>
         <button className="ghost danger" onClick={() => confirm('Reset the fight? Buffs, effects, log and totals will be cleared.') && dispatch({ type: 'resetBattle' })}>New fight</button>
       </div>
-    </section>
-  );
-}
-
-function AddEffectForm({ advanced }: { advanced: boolean }) {
-  const { state, dispatch } = useStore();
-  const foe = state.foes.length > 1 ? focusedFoe(state).name : 'enemy';
-  const [kind, setKind] = useState<'dot' | 'hot'>('hot');
-  const [on, setOn] = useState<'you' | 'enemy'>('you');
-  const [name, setName] = useState('');
-  const [school, setSchool] = useState<School>('life');
-  const [perTick, setPerTick] = useState(100);
-  const [rounds, setRounds] = useState(3);
-  const combos = advanced
-    ? [['hot', 'you', 'HoT on you'], ['dot', 'enemy', `DoT on ${foe}`], ['hot', 'enemy', `HoT on ${foe}`], ['dot', 'you', 'DoT on you']]
-    : [['hot', 'you', 'HoT on you'], ['dot', 'enemy', `DoT on ${foe}`]];
-  return (
-    <div className="add-effect row gap wrap">
-      <select value={`${kind}|${on}`} onChange={(e) => { const [k, o] = e.target.value.split('|'); setKind(k as 'dot' | 'hot'); setOn(o as 'you' | 'enemy'); }}>
-        {combos.map(([k, o, label]) => <option key={label} value={`${k}|${o}`}>{label}</option>)}
-      </select>
-      <input value={name} placeholder={kind === 'hot' ? 'e.g. Teammate Sprite' : 'e.g. Teammate Poison'} onChange={(e) => setName(e.target.value)} style={{ width: 150 }} />
-      <SchoolSelect value={school} onChange={setSchool} />
-      <Num value={perTick} width={70} onChange={setPerTick} title="Amount per round" /> <span className="hint">per round ×</span>
-      <Num value={rounds} min={1} width={44} onChange={setRounds} /> <span className="hint">rounds</span>
-      <button className="small" onClick={() => dispatch({ type: 'addEffect', effect: { kind, on, name: name || (kind === 'hot' ? 'Heal over time' : 'Damage over time'), school, perTick, rounds } })}>Add</button>
-    </div>
-  );
-}
-
-function EffectRow({ e, removing }: { e: TrackedEffect; removing: boolean }) {
-  const { state, dispatch } = useStore();
-  const side = effectSide(e);
-  const foeName = state.foes.length > 1 ? state.foes.find((f) => f.uid === (e.foe ?? state.battle.focus))?.name ?? 'a removed enemy' : 'the enemy';
-  return (
-    <tr style={{ ['--c' as string]: SCHOOL_INFO[e.school].color }} className={removing ? 'removing' : ''}>
-      <td>
-        <Icon name={e.kind} size={16} /> {e.name} {e.crit && <span className="badge badge-crit">crit</span>}
-        {e.manual && <span className="badge">manual</span>}
-        {removing && <span className="badge badge-gambit">gambit removes</span>}
-        <div className="hint">{e.kind.toUpperCase()} on {side === 'you' ? 'you' : foeName} · since round {e.castRound}</div>
-      </td>
-      <td>{fmt(e.ticks[0] ?? 0)}{!e.manual && <div className="hint">{side === 'enemy' && e.kind === 'dot' ? 'before target modifiers' : side === 'you' && e.kind === 'hot' ? 'before incoming' : ''}</div>}</td>
-      <td>{e.ticks.length} / {e.totalTicks}</td>
-      <td>{fmt(Math.floor(e.done))}</td>
-      <td>{fmt(Math.floor(e.projected))}</td>
-      <td><button className="mini danger" title="Remove (e.g. it was cleansed)" onClick={() => dispatch({ type: 'removeEffect', uid: e.uid })}>✕</button></td>
-    </tr>
-  );
-}
-
-export function Tracker({ removing }: { removing: Set<string> }) {
-  const { state, dispatch } = useStore();
-  const b = state.battle;
-  const adv = state.settings.showAdvanced;
-  const visible = b.effects.filter((e) => adv || !(effectSide(e) === 'enemy' && e.kind === 'hot') && !(effectSide(e) === 'you' && e.kind === 'dot'));
-  const hidden = b.effects.length - visible.length;
-  const onYou = visible.filter((e) => effectSide(e) === 'you');
-  const onEnemy = visible.filter((e) => effectSide(e) === 'enemy');
-  const table = (title: string, list: TrackedEffect[]) => list.length > 0 && (
-    <>
-      <h3>{title}</h3>
-      <table className="effects">
-        <thead><tr><th>Effect</th><th>Next tick</th><th>Rounds left</th><th>Done so far</th><th title="Estimated at cast time from resist and pierce; traps and shields change it">Est. total</th><th /></tr></thead>
-        <tbody>{list.map((e) => <EffectRow key={e.uid} e={e} removing={removing.has(e.uid)} />)}</tbody>
-      </table>
-    </>
-  );
-  return (
-    <section className="card">
-      <div className="card-head">
-        <h2>Over-time effects</h2>
-        <label className="field inline small" title="Also track HoTs on the enemy and DoTs on you, and choose which side a buff goes on">
-          <input type="checkbox" checked={adv} onChange={(e) => dispatch({ type: 'settings', settings: { ...state.settings, showAdvanced: e.target.checked } })} />
-          <span>Advanced</span>
-        </label>
-      </div>
-      <p className="hint">Your own DoTs and HoTs are added when you cast. Add teammates&apos; effects by hand. For example, HoTs on you count toward Thundering Jinn&apos;s gambit.</p>
-      <AddEffectForm advanced={adv} />
-      {visible.length === 0 && !b.aura && !b.enemyAura && <p className="empty">No active DoTs, HoTs or auras.</p>}
-      {table('On you', onYou)}
-      {table('On the enemy', onEnemy)}
-      {hidden > 0 && <p className="hint">{hidden} effect(s) hidden. Turn on Advanced to see them.</p>}
-      {b.aura && (
-        <p className="row gap"><Icon name="aura" size={16} /> {b.aura.name} {b.aura.value > 0 ? '+' : ''}{b.aura.value}% · {b.aura.roundsLeft ?? '∞'} rounds left</p>
-      )}
-      {b.enemyAura && (
-        <p className="row gap"><Icon name="aura" size={16} /> Enemy: {b.enemyAura.name} {b.enemyAura.value > 0 ? '+' : ''}{b.enemyAura.value}% · {b.enemyAura.roundsLeft ?? '∞'} rounds left</p>
-      )}
     </section>
   );
 }
