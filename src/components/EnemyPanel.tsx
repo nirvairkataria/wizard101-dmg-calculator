@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { SCHOOLS, type EnemyStats, type School } from '../engine/types';
 import { SCHOOL_INFO } from '../data/schools';
 import { ctxOf, useStore } from '../state/store';
@@ -9,6 +9,7 @@ import { critInfo } from '../engine/crit';
 import { SearchSelect, type Option } from './SearchSelect';
 import type { SavedEnemy } from '../engine/types';
 import { EnemyAuraSlot } from './BuffBoard';
+import { EnemyNameField } from './CentralPaste';
 
 const slug = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'enemy';
 const WIKI_SEARCH = 'https://wiki.wizard101central.com/wiki/index.php?search=';
@@ -35,6 +36,7 @@ export function EnemyPanel({ focus, enemyAuraActive = false }: { focus: School[]
   const set = (patch: Partial<EnemyStats>) => dispatch({ type: 'enemy', enemy: { ...e, ...patch } });
   const savedId = slug(e.name);
   const isSaved = state.savedEnemies.some((x) => x.id === savedId);
+  const [imported, setImported] = useState<string | null>(null);
 
   const options: Option<SavedEnemy>[] = useMemo(
     () => state.savedEnemies.map((x) => ({ key: x.id, label: x.name, search: x.notes, value: x,
@@ -65,11 +67,23 @@ export function EnemyPanel({ focus, enemyAuraActive = false }: { focus: School[]
       </div>
 
       <div className="row gap wrap">
-        <label className="field inline"><span>Name</span><input value={e.name} onChange={(ev) => set({ name: ev.target.value })} /></label>
+        <div className="field inline"><span>Name</span>
+          <EnemyNameField
+            value={e.name}
+            onChange={(name) => set({ name })}
+            onImport={(en, r) => {
+              dispatch({ type: 'enemy', enemy: en });
+              dispatch({ type: 'saveEnemy', enemy: { ...en, id: slug(en.name) } });
+              setImported(`Filled in ${en.name} from Wizard101 Central (${r.filled.join(', ') || 'name only'}) and saved it to your enemies.`);
+            }}
+          />
+        </div>
         <label className="field inline"><span><Icon name="health" size={16} /> Health</span><Num value={e.maxHealth} width={90} onChange={(maxHealth) => set({ maxHealth })} /></label>
         <label className="field inline" title="The enemy's block rating. Compared with your critical rating."><span><Icon name="block" size={16} /> Block rating</span><Num value={e.blockRating} width={70} onChange={(blockRating) => set({ blockRating })} /></label>
         <label className="field inline" title="Extra block chance in percentage points from anything not listed as the enemy's aura below."><span>Block chance bonus</span><Num value={e.blockChanceBonus} width={52} suffix="%" onChange={(blockChanceBonus) => set({ blockChanceBonus })} /></label>
       </div>
+
+      {imported && <p className="hint ok import-note">✓ {imported} <button className="mini ghost" onClick={() => setImported(null)}>✕</button></p>}
 
       <EnemyAuraSlot active={enemyAuraActive} />
 

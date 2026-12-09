@@ -22,7 +22,9 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   Everything is editable, X-pip spells and enchantments are supported, and you can save your own
   spells.
 * **Target**: per-school resist and boost, block rating, health bar, and a searchable library of saved
-  enemies. Crit chance and crit multiplier are worked out from your crit rating against the target's block
+  enemies. **Paste a creature's infobox from Wizard101 Central** into the name box (or pick "Paste from
+  Wizard101 Central" from its dropdown) to fill in health, block rating, resist and boost, and save it;
+  rank, location, minions and the rest go in the notes, so you can search saved bosses by area. Crit chance and crit multiplier are worked out from your crit rating against the target's block
   (PvE formula), or you can enter them manually. Shields go on the enemy bubble, where pierce
   eats through them before reducing resist.
 * **Gambits, ramps and spellement paths**: give a spell a gambit (count HoTs, shields, charms … on you

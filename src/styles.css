@@ -271,3 +271,14 @@ tr.removing td { opacity: .6; }
 .enemy-aura { margin: 8px 0 10px; }
 .enemy-aura h3 { margin-top: 4px; flex-wrap: wrap; }
 .enemy-aura .buff-list { margin-bottom: 6px; }
+
+/* Target name: Wizard101 Central paste */
+.name-field { position: relative; }
+.name-options { min-width: 440px; }
+.opt-hint { padding: 6px 10px; color: var(--muted); font-size: 12px; }
+.paste-panel { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: min(560px, 90vw); background: var(--panel, #1c1730); border: 1px solid var(--gold); border-radius: 8px; padding: 10px; display: grid; gap: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.paste-panel textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; resize: vertical; box-sizing: border-box; }
+.paste-panel .hint { margin: 0; }
+.hint.ok { color: #8fd18f; }
+.hint.warn { color: #e6b35c; }
+.import-note { display: flex; align-items: center; gap: 6px; }
