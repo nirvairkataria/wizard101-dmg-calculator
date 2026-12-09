@@ -165,6 +165,9 @@ export interface EnemyStats {
   resist: Record<School, number>;
   /** Boost % per school (enemy takes extra damage). */
   boost: Record<School, number>;
+  /** Universal resist / boost %, added to every school's own value. */
+  universalResist: number;
+  universalBoost: number;
   /** The enemy's block rating (compared against your critical rating). */
   blockRating: number;
   /** Extra block chance in percentage points (e.g. Conviction +20). */

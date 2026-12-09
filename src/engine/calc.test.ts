@@ -30,9 +30,9 @@ describe('stacking', () => {
   it('enchanted blades add the enchant bonus and stack with the plain copy', () => {
     const c = ctx();
     const e = buff(c, 'stormblade', 'ench');
-    expect(e.value).toBe(55);
+    expect(e.value).toBe(45);
     const r = resolveCast(withBuffs([buff(c, 'stormblade'), e]), storm(1000), c, false);
-    expect(r.instantDamage).toBe(Math.floor(1350 * 1.55));
+    expect(r.instantDamage).toBe(Math.floor(1350 * 1.45));
   });
 
   it('treasure card copies count as deck copies unless configured otherwise', () => {
@@ -259,5 +259,18 @@ describe('reconcile', () => {
     expect(s2.effects[0].ticks).toEqual([100, 100]);
     const s3 = applyReconcile(s2, s2.casts[0].id, { removeUids: [], addYou: [], addEnemy: [], crit: false, actualDamage: 1111 }, c);
     expect(s3.casts[0].damage).toBe(1111);
+  });
+});
+
+describe('universal resist', () => {
+  it('adds to the school resist and is pierced as one number', () => {
+    const c = ctx();
+    c.enemy.universalResist = 20;
+    c.enemy.resist.storm = 15;
+    c.player.schools.storm.pierce = 10;
+    const r = resolveCast(withBuffs(), storm(1000), c, false);
+    expect(r.instantDamage).toBe(750);
+    c.enemy.universalBoost = 10;
+    expect(resolveCast(withBuffs(), storm(1000), c, false).instantDamage).toBe(825);
   });
 });

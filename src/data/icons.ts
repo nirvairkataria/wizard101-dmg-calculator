@@ -14,7 +14,7 @@ export type IconKey =
   | 'blade' | 'trap' | 'shield' | 'weakness' | 'absorb' | 'aura' | 'global' | 'heal-boost' | 'heal-debuff'
   | 'damage' | 'critical' | 'pierce' | 'resist' | 'heal' | 'incoming' | 'outgoing' | 'pip' | 'health' | 'dot' | 'hot' | 'flat';
 
-export const LOCAL_ICONS = new Set<IconKey>(['blade']);
+export const LOCAL_ICONS = new Set<IconKey>(['blade', 'balance']);
 
 const WIKI = 'https://wiki.wizard101central.com/wiki/Special:FilePath/';
 

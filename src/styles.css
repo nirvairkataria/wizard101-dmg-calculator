@@ -245,3 +245,6 @@ tr.removing td { opacity: .6; }
 .rec-delta { font-weight: 700; }
 .rec-delta.down { color: #ff9a9a; }
 .rec-delta.up { color: var(--good); }
+.stats-table .universal { background: rgba(232,196,106,.06); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+.stats-table th.universal { color: var(--gold); font-size: 11px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; }

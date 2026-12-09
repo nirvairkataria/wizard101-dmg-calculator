@@ -16,7 +16,7 @@ community testing (mostly the official Wizard101 forums), so treat anything mark
 | 5. Damage stat | Your damage % for that school | High |
 | 6. Critical | × crit multiplier from your crit rating vs the target's block (see below) | High for the formula; placement only affects rounding |
 | 7. Wards on target | Traps (+%) and shields (−%). **Pierce is used up shield by shield** | Medium |
-| 8. Resist | Target resist minus *leftover* pierce (never below 0) | Medium-high |
+| 8. Resist | Target resist (universal + school) minus *leftover* pierce (never below 0) | Medium-high |
 | 9. Boost | Target boost / weakness to the school (pierce doesn't apply) | High |
 | 10. Absorbs | Flat absorbs soak damage, then are removed | Medium |
 
@@ -65,23 +65,23 @@ These match the developers' published examples: equal ratings give 75% and ×1.2
     per forum reports that jewel and gear item cards don't stack with each other.
   * **Pet Card** and **Pet May Cast**: their own groups (*unverified*).
   * **Enchanted (Deck/TC)** and **Enchanted Item Card**: Sharpened Blade / Potent Trap versions. These
-    are separate spells and get the enchant bonus added (default +20%, *unverified*, adjustable).
+    are separate spells and get the enchant bonus added: **+10%** for both Sharpened Blade and Potent Trap (adjustable).
   * **Custom #**: the fallback you asked for. Same name + same number means same group; different
     numbers stack.
 * Auras and globals: only one of each at a time. Adding a new one replaces the old one.
 
-## Read order (your LIFO question)
+## Read order
 
-Your belief is half right, according to what we found:
+**Default: everything newest first (LIFO), for both charms and wards.**
 
-* **Wards (traps, shields, absorbs) are read newest first (LIFO).** Forum testers report that the most
-  recently placed ward triggers first. A prism cast before a trap fires after it, for example.
-* **Charms (blades, weaknesses) are read in the order they were cast (FIFO)**, according to a forum
-  write-up of the "charm layer". This barely matters, because charms multiply. It only changes rounding
-  and which duplicate copy is left behind.
+* **Wards (traps, shields, absorbs):** forum testers report that the most recently placed ward triggers first.
+  For example, a prism cast before a trap fires after it. This matters, because it decides which shield
+  eats your pierce first.
+* **Charms (blades, weaknesses):** one old (2009) forum write-up described charms as read in cast order.
+  Players generally treat them as LIFO like wards, and that is the default. For charms the order barely
+  matters, because they multiply together. It only changes rounding and which duplicate copy stays behind.
 
-Both orders can be switched in **Rules & settings**. The ward order is the one that matters, because it
-decides which shield eats your pierce first.
+Both orders can be switched in **Rules & settings** if your testing shows otherwise.
 
 ## Over time
 

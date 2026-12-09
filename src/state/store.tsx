@@ -58,6 +58,8 @@ export type Action =
   | { type: 'deleteEnemy'; id: string };
 
 const KEY = 'w101-dmg-calc:v1';
+/** Bump when a default changes in a way saved settings should pick up. */
+const DATA_VERSION = 2;
 
 function load(): AppState {
   const base: AppState = {
@@ -72,13 +74,19 @@ function load(): AppState {
       ...saved,
       player: { ...base.player, ...saved.player, schools: { ...base.player.schools, ...saved.player?.schools } },
       enemy: { ...base.enemy, ...saved.enemy, resist: { ...base.enemy.resist, ...saved.enemy?.resist }, boost: { ...base.enemy.boost, ...saved.enemy?.boost } },
-      settings: { ...base.settings, ...saved.settings },
+      settings: migrateSettings({ ...base.settings, ...saved.settings }, saved.version ?? 1),
       battle: { ...base.battle, ...saved.battle },
       history: [],
     };
   } catch {
     return base;
   }
+}
+
+function migrateSettings(s: Settings, from: number): Settings {
+  // v2: all charms and wards read newest first; Sharpened Blade / Potent Trap are +10%.
+  if (from < 2) return { ...s, charmOrder: 'lifo', wardOrder: 'lifo', enchantBonus: 10 };
+  return s;
 }
 
 export const ctxOf = (s: AppState): Ctx => ({ player: s.player, enemy: s.enemy, settings: s.settings });
@@ -160,7 +168,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const { history: _h, ...persist } = state;
     void _h;
-    try { localStorage.setItem(KEY, JSON.stringify(persist)); } catch { /* storage full or disabled */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ ...persist, version: DATA_VERSION })); } catch { /* storage full or disabled */ }
   }, [state]);
   return <Ctx_.Provider value={{ state, dispatch }}>{children}</Ctx_.Provider>;
 }

@@ -91,22 +91,28 @@ export function EnemyPanel({ focus }: { focus: School[] }) {
 
       <p className="hint">Resist is reduced by your leftover pierce. Boost is extra damage taken (weakness to a school), and pierce doesn&apos;t affect it. Shields go on the enemy bubble above.</p>
       <table className="stats-table compact">
-        <thead><tr><th /> {SCHOOLS.map((s) => <th key={s} className={focus.includes(s) ? 'focus' : ''}><SchoolIcon school={s} /></th>)}</tr></thead>
+        <thead><tr><th /><th className="universal" title="Universal: applies to every school, on top of the school's own value">All schools</th>{SCHOOLS.map((s) => <th key={s} className={focus.includes(s) ? 'focus' : ''}><SchoolIcon school={s} /></th>)}</tr></thead>
         <tbody>
           <tr>
             <td><Icon name="resist" size={16} /> Resist</td>
+            <td className="universal"><Num value={e.universalResist ?? 0} width={52} suffix="%" onChange={(universalResist) => set({ universalResist })} /></td>
             {SCHOOLS.map((s) => <td key={s} className={focus.includes(s) ? 'focus' : ''}><Num value={e.resist[s]} width={52} suffix="%" onChange={(v) => set({ resist: { ...e.resist, [s]: v } })} /></td>)}
           </tr>
           <tr>
             <td><Icon name="damage" size={16} /> Boost</td>
+            <td className="universal"><Num value={e.universalBoost ?? 0} width={52} suffix="%" onChange={(universalBoost) => set({ universalBoost })} /></td>
             {SCHOOLS.map((s) => <td key={s} className={focus.includes(s) ? 'focus' : ''}><Num value={e.boost[s]} width={52} suffix="%" onChange={(v) => set({ boost: { ...e.boost, [s]: v } })} /></td>)}
           </tr>
         </tbody>
       </table>
       <div className="row gap wrap small">
-        <span className="hint">Set every school:</span>
-        <button className="mini" onClick={() => { const v = Number(prompt('Resist % for all schools', '0')); if (Number.isFinite(v)) set({ resist: Object.fromEntries(SCHOOLS.map((s) => [s, v])) as typeof e.resist }); }}>resist…</button>
-        <button className="mini" onClick={() => { const v = Number(prompt('Boost % for all schools', '0')); if (Number.isFinite(v)) set({ boost: Object.fromEntries(SCHOOLS.map((s) => [s, v])) as typeof e.boost }); }}>boost…</button>
+        {focus.map((s) => {
+          const r = (e.universalResist ?? 0) + e.resist[s];
+          const bo = (e.universalBoost ?? 0) + e.boost[s];
+          return <span key={s} className="tag" style={{ ['--c' as string]: SCHOOL_INFO[s].color }}><SchoolIcon school={s} size={14} /> {SCHOOL_INFO[s].label}: {r}% resist{bo ? `, ${bo}% boost` : ''}</span>;
+        })}
+        <span className="hint">The "All schools" column adds to each school&apos;s own value.</span>
+        <button className="mini" onClick={() => set({ resist: Object.fromEntries(SCHOOLS.map((s) => [s, 0])) as typeof e.resist, boost: Object.fromEntries(SCHOOLS.map((s) => [s, 0])) as typeof e.boost })}>clear school values</button>
       </div>
       <label className="field notes"><span>Notes</span><input value={e.notes ?? ''} placeholder="e.g. source of these stats, cheats to watch for" onChange={(ev) => set({ notes: ev.target.value })} /></label>
     </section>

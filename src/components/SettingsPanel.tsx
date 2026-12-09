@@ -16,8 +16,8 @@ export function SettingsPanel() {
         <div className="setting">
           <div><strong>Charm read order</strong> (blades and weaknesses on you)<p className="hint">Charms multiply together, so the order only changes rounding and which duplicate copy is used.</p></div>
           <select value={s.charmOrder} onChange={(e) => set({ charmOrder: e.target.value as 'fifo' | 'lifo' })}>
-            <option value="fifo">Oldest first (FIFO)</option>
             <option value="lifo">Newest first (LIFO)</option>
+            <option value="fifo">Oldest first (FIFO)</option>
           </select>
         </div>
         <div className="setting">

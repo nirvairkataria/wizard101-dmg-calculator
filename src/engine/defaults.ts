@@ -19,6 +19,8 @@ export const defaultEnemy = (): EnemyStats => ({
   maxHealth: 0,
   resist: perSchool(() => 0),
   boost: perSchool(() => 0),
+  universalResist: 0,
+  universalBoost: 0,
   blockRating: 0,
   blockChanceBonus: 0,
   critMultiplierOverride: null,
@@ -27,12 +29,12 @@ export const defaultEnemy = (): EnemyStats => ({
 });
 
 export const defaultSettings = (): Settings => ({
-  charmOrder: 'fifo',
+  charmOrder: 'lifo',
   wardOrder: 'lifo',
   truncateEachStep: true,
   critConstant: 3,
   blockIsSecondRoll: false,
-  enchantBonus: 20,
+  enchantBonus: 10,
   tcSameAsDeck: true,
   dotTicksUseWards: true,
   showAdvanced: false,

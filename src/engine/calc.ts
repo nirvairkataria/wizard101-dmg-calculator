@@ -208,18 +208,20 @@ function targetSideDamage(
       }
     }
   }
-  const resist = ctx.enemy.resist[school] || 0;
+  const uniR = ctx.enemy.universalResist || 0;
+  const resist = uniR + (ctx.enemy.resist[school] || 0);
+  const rsrc = uniR ? ` (${uniR}% universal + ${resist - uniR}% school)` : '';
   if (resist > 0) {
     const pierced = Math.min(pierceLeft, resist);
     pierceLeft -= pierced;
     const eff = resist - pierced;
     v = mul(v, 1 - eff / 100, s);
-    steps.push({ label: 'Enemy resist', detail: pierced ? `${resist}% − ${pierced}% pierce → ${eff}%` : `${resist}%`, value: v, kind: 'resist' });
+    steps.push({ label: 'Enemy resist', detail: (pierced ? `${resist}% − ${pierced}% pierce → ${eff}%` : `${resist}%`) + rsrc, value: v, kind: 'resist' });
   } else if (resist < 0) {
     v = mul(v, 1 - resist / 100, s);
     steps.push({ label: 'Enemy negative resist', detail: `${resist}%`, value: v, kind: 'resist' });
   }
-  const boost = ctx.enemy.boost[school] || 0;
+  const boost = (ctx.enemy.universalBoost || 0) + (ctx.enemy.boost[school] || 0);
   if (boost) {
     v = mul(v, 1 + boost / 100, s);
     steps.push({ label: 'Enemy boost', detail: pct(boost), value: v, kind: 'resist' });
