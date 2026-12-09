@@ -107,8 +107,11 @@ export interface GambitDef {
   max: number;
   /** Gambit (removes what it counts) vs ramp (only counts). */
   consumes: boolean;
-  /** setBase: each hit's base becomes `amount`; addFlat / addPercent: per item for perItem; multiply: × amount. */
-  payout: 'setBase' | 'addFlat' | 'addPercent' | 'multiply';
+  /**
+   * setBase: each hit's base becomes `amount`; addFlat / addPercent: per item for perItem; multiply: × amount;
+   * instead: the spell deals `amount` as one instant hit and drops its damage over time (e.g. Caldera Jinn).
+   */
+  payout: 'setBase' | 'addFlat' | 'addPercent' | 'multiply' | 'instead';
   amount: number;
   /** Description shown in the UI, e.g. the in-game card text. */
   text?: string;
@@ -136,6 +139,10 @@ export interface SpellDef {
   note?: string;
   aliases?: string[];
   custom?: boolean;
+  /** From the card: level it's learned at, accuracy %, and whether it's PvE-only. */
+  level?: number;
+  accuracy?: number;
+  noPvp?: boolean;
 }
 
 /** Per-school player stats as shown on the in-game stats page (already including universal). */

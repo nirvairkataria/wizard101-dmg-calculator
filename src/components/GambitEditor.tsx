@@ -64,6 +64,7 @@ export function GambitEditor({ draft, set }: { draft: SpellDraft; set: (p: Parti
             <option value="addFlat">+ flat damage{g.mode === 'perItem' ? ' each' : ''}</option>
             <option value="addPercent">+ % damage{g.mode === 'perItem' ? ' each' : ''}</option>
             <option value="multiply">× damage{g.mode === 'perItem' ? ' each' : ''}</option>
+            <option value="instead">Instant hit instead of the DoT</option>
           </select>
         </label>
         <label>Amount<Num value={g.amount} step={g.payout === 'multiply' ? 0.1 : 1} width={70} onChange={(amount) => upd({ amount })} /></label>

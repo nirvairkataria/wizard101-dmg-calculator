@@ -14,10 +14,10 @@ export const ENCHANTS: { label: string; value: number }[] = [
   { label: 'None', value: 0 },
   { label: 'Strong (+100)', value: 100 },
   { label: 'Giant (+125)', value: 125 },
-  { label: 'Monstrous (+210)', value: 210 },
-  { label: 'Gargantuan (+275)', value: 275 },
-  { label: 'Colossal (+300)', value: 300 },
-  { label: 'Epic (+350)', value: 350 },
+  { label: 'Monstrous (+175)', value: 175 },
+  { label: 'Gargantuan (+225)', value: 225 },
+  { label: 'Colossal (+275)', value: 275 },
+  { label: 'Epic (+300)', value: 300 },
 ];
 
 export function draftFromSpell(sp: SpellDef): SpellDraft {
@@ -77,7 +77,7 @@ function SpellOption({ sp }: { sp: SpellDef }) {
       <span className="opt-name">{sp.name}{sp.variant && <span className="variant"> · {sp.variant}</span>}</span>
       {sp.gambit && <span className="badge badge-gambit" title={describeGambit(sp.gambit)}>gambit</span>}
       <span className="pips"><Icon name="pip" size={12} /> {sp.pips}</span>
-      <span className="opt-meta">{parts.join(' · ')}{sp.pips === 'X' ? ' per pip' : ''}{sp.aoe ? ' · AoE' : ''}</span>
+      <span className="opt-meta">{parts.join(' · ')}{sp.pips === 'X' ? ' per pip' : ''}{sp.aoe ? ' · AoE' : ''}{sp.level ? ` · lvl ${sp.level}` : ''}{sp.noPvp ? ' · PvE' : ''}</span>
     </span>
   );
 }
@@ -93,7 +93,7 @@ export function SpellPanel() {
       key: sp.id,
       label: sp.name + (sp.variant ? ` (${sp.variant})` : ''),
       group: sp.custom ? 'My spells' : SCHOOL_INFO[sp.school].label,
-      search: `${sp.school} ${sp.kind} ${sp.gambit ? 'gambit ramp' : ''} ${sp.variant ?? ''} ${sp.aliases?.join(' ') ?? ''} ${sp.dot ? 'dot' : ''} ${sp.hot ? 'hot heal' : ''}`,
+      search: `${sp.school} ${sp.kind} ${sp.gambit ? 'gambit ramp' : ''} ${sp.variant ?? ''} ${sp.aliases?.join(' ') ?? ''} ${sp.dot ? 'dot' : ''} ${sp.hot ? 'hot heal' : ''} ${sp.aoe ? 'aoe' : ''} ${sp.drainPct ? 'drain' : ''} ${sp.note?.includes('Shadow pip') ? 'shadow' : ''}`,
       value: sp,
       render: <SpellOption sp={sp} />,
     }));

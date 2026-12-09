@@ -89,8 +89,10 @@ export function applyGambit(input: CastInput, g: GambitDef, used: number): CastI
       case 'addFlat': return v + g.amount * n;
       case 'addPercent': return Math.floor(v * (1 + (g.amount * n) / 100));
       case 'multiply': return Math.floor(v * (g.mode === 'perItem' ? Math.pow(g.amount, n) : g.amount));
+      default: return v;
     }
   };
+  if (g.payout === 'instead') return { ...input, gambit: undefined, hits: [{ school: input.school, base: g.amount }], dot: undefined };
   return { ...input, gambit: undefined, hits: input.hits.map((h) => ({ ...h, base: base(h.base) })) };
 }
 
@@ -105,6 +107,7 @@ export function describeGambit(g: GambitDef): string {
     addFlat: `+${g.amount} damage${g.mode === 'perItem' ? ' each' : ''}`,
     addPercent: `+${g.amount}% damage${g.mode === 'perItem' ? ' each' : ''}`,
     multiply: `×${g.amount} damage${g.mode === 'perItem' ? ' each' : ''}`,
+    instead: `deals ${g.amount} at once instead of over time`,
   }[g.payout];
   return `${cond}: ${pay}.`;
 }
