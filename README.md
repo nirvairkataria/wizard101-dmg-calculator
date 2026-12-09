@@ -46,9 +46,9 @@ any static host.
 
 ## Icons
 
-`src/data/icons.ts` loads each icon from a bundled file in `public/icons/` first, then from the
-Wizard101 Central wiki, and falls back to a built-in glyph if the image fails to load. The wiki
-file names there have not all been verified yet.
+Icons are bundled PNGs in `public/icons/`, listed in `src/data/icons.ts`. Keys without a picture of
+their own borrow the closest one (for example, shields use the resist icon). A built-in glyph shows
+only if an image fails to load.
 
 ## Disclaimer
 

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { GLYPH, iconUrls, type IconKey } from '../data/icons';
 
-/** Shows a Wizard101 icon, falling back through local file -> wiki -> glyph. */
+/** Shows a bundled Wizard101 icon, or a glyph if the image can't load. */
 export function Icon({ name, size = 20, color, title }: { name: IconKey; size?: number; color?: string; title?: string }) {
   const urls = iconUrls(name);
   const [idx, setIdx] = useState(0);
   const [loaded, setLoaded] = useState(false);
-  // If a remote image hangs (blocked host, slow proxy), fall back instead of showing a blank.
+  // If an image hangs, fall back to the glyph instead of showing a blank.
   useEffect(() => {
     if (loaded || idx >= urls.length) return;
     const t = setTimeout(() => setIdx((i) => i + 1), 5000);
