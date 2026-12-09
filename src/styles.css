@@ -251,3 +251,4 @@ tr.removing td { opacity: .6; }
 
 /* Two icons read as one stat, e.g. health + arrow for incoming/outgoing healing. */
 .icon-pair { display: inline-flex; align-items: center; gap: 1px; vertical-align: middle; }
+.custom-opt .tag { margin-left: 8px; color: var(--gold); border-color: var(--gold); }

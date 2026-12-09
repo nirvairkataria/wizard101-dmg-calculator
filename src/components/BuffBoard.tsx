@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { BUFFS, CATEGORY_LABEL } from '../data/buffs';
+import { customBuffDefs } from '../data/customBuff';
 import { SOURCES, SOURCE_BY_ID } from '../data/sources';
 import { CAST_SCHOOL_COLOR } from '../data/schools';
 import { makeBuff } from '../engine/defaults';
@@ -39,7 +40,26 @@ export function BuffPicker({ onPick, placeholder }: { onPick: (d: BuffDef) => vo
         })),
     [],
   );
-  return <SearchSelect options={options} placeholder={placeholder ?? 'Add a buff or debuff… (e.g. stormblade, tower, feint)'} onSelect={onPick} />;
+  // Anything typed can also be added under its own name, prefilled as each buff type.
+  const extraOptions = useCallback(
+    (q: string): Option<BuffDef>[] =>
+      customBuffDefs(q).map((d, i) => ({
+        key: d.id,
+        label: d.name,
+        group: `Add “${d.name}” as your own`,
+        pinnedGroup: true,
+        value: d,
+        render: (
+          <span className="opt-row custom-opt">
+            <Icon name={d.category} size={20} />
+            <span className="opt-name">{CATEGORY_LABEL[d.category]}{i === 0 && <span className="tag">best guess</span>}</span>
+            <span className="opt-meta">{d.flat ? d.value : `${d.value > 0 ? '+' : ''}${d.value}%`} · {affectsLabel(d.affects)}{d.stat === 'healing' ? ' · healing' : ''}</span>
+          </span>
+        ),
+      })),
+    [],
+  );
+  return <SearchSelect options={options} extraOptions={extraOptions} placeholder={placeholder ?? 'Add a buff or debuff… (e.g. stormblade, tower, feint), or type any name'} onSelect={onPick} />;
 }
 
 export function BuffSearch() {

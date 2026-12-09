@@ -8,11 +8,15 @@ export interface Option<T> {
   group?: string;
   value: T;
   render?: ReactNode;
+  /** Show the group header even while searching (for the "add custom" entries). */
+  pinnedGroup?: boolean;
 }
 
 /** Searchable dropdown (combobox) with keyboard navigation. */
-export function SearchSelect<T>({ options, onSelect, placeholder, clearOnSelect = true, autoFocus }: {
+export function SearchSelect<T>({ options, extraOptions, onSelect, placeholder, clearOnSelect = true, autoFocus }: {
   options: Option<T>[];
+  /** Options built from the typed text (e.g. "add this as a custom buff"), listed after the matches. */
+  extraOptions?: (query: string) => Option<T>[];
   onSelect: (v: T) => void;
   placeholder?: string;
   clearOnSelect?: boolean;
@@ -27,13 +31,14 @@ export function SearchSelect<T>({ options, onSelect, placeholder, clearOnSelect 
   const filtered = useMemo(() => {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return options;
-    return options
+    const matches = options
       .filter((o) => {
         const hay = `${o.label} ${o.search ?? ''} ${o.group ?? ''}`.toLowerCase();
         return terms.every((t) => hay.includes(t));
       })
       .sort((a, b) => Number(!a.label.toLowerCase().startsWith(terms[0])) - Number(!b.label.toLowerCase().startsWith(terms[0])));
-  }, [q, options]);
+    return [...matches, ...(extraOptions?.(q) ?? [])];
+  }, [q, options, extraOptions]);
 
   useEffect(() => setActive(0), [q]);
   useEffect(() => {
@@ -74,7 +79,7 @@ export function SearchSelect<T>({ options, onSelect, placeholder, clearOnSelect 
         <ul className="search-options" ref={list} role="listbox">
           {filtered.length === 0 && <li className="empty">No matches</li>}
           {filtered.map((o, i) => {
-            const header = o.group && o.group !== lastGroup && !q ? o.group : null;
+            const header = o.group && o.group !== lastGroup && (!q || o.pinnedGroup) ? o.group : null;
             lastGroup = o.group;
             return (
               <li key={o.key} className="opt-wrap">
