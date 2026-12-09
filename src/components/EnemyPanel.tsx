@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { SCHOOLS, type EnemyStats, type School } from '../engine/types';
 import { SCHOOL_INFO } from '../data/schools';
-import { ctxOf, useStore } from '../state/store';
+import { ctxOf, focusedFoe, useStore } from '../state/store';
+import { FoeTabs } from './Foes';
 import { Num, SchoolIcon } from './common';
 import { Icon } from './Icon';
 import { defaultEnemy } from '../engine/defaults';
@@ -32,7 +33,7 @@ function ManualToggle({ label, value, onChange, auto, suffix, step }: {
 
 export function EnemyPanel({ focus, enemyAuraActive = false }: { focus: School[]; enemyAuraActive?: boolean }) {
   const { state, dispatch } = useStore();
-  const e = state.enemy;
+  const e = focusedFoe(state);
   const set = (patch: Partial<EnemyStats>) => dispatch({ type: 'enemy', enemy: { ...e, ...patch } });
   const savedId = slug(e.name);
   const isSaved = state.savedEnemies.some((x) => x.id === savedId);
@@ -50,13 +51,14 @@ export function EnemyPanel({ focus, enemyAuraActive = false }: { focus: School[]
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Target</h2>
+        <h2>{state.foes.length > 1 ? `Targets (${state.foes.length})` : 'Target'}</h2>
         <div className="row gap">
           <button className="ghost" onClick={() => dispatch({ type: 'saveEnemy', enemy: { ...e, id: savedId } })}>{isSaved ? 'Update saved' : 'Save enemy'}</button>
           {isSaved && <button className="ghost danger" onClick={() => dispatch({ type: 'deleteEnemy', id: savedId })}>Delete saved</button>}
           <button className="ghost" onClick={() => dispatch({ type: 'enemy', enemy: defaultEnemy() })}>Reset</button>
         </div>
       </div>
+      {state.foes.length > 1 && <FoeTabs removable />}
       <div className="row gap wrap enemy-search">
         <div className="grow">
           {state.savedEnemies.length ? (
@@ -132,6 +134,16 @@ export function EnemyPanel({ focus, enemyAuraActive = false }: { focus: School[]
         <button className="mini" onClick={() => set({ resist: Object.fromEntries(SCHOOLS.map((s) => [s, 0])) as typeof e.resist, boost: Object.fromEntries(SCHOOLS.map((s) => [s, 0])) as typeof e.boost })}>clear school values</button>
       </div>
       <label className="field notes"><span>Notes</span><input value={e.notes ?? ''} placeholder="e.g. source of these stats, cheats to watch for" onChange={(ev) => set({ notes: ev.target.value })} /></label>
+
+      <div className="row gap wrap foe-actions">
+        <button className="add-foe" onClick={() => dispatch({ type: 'addFoe' })} title="Add another enemy to this fight">+ Add enemy</button>
+        <button className="ghost" onClick={() => dispatch({ type: 'addFoe', copy: true })} title="Add another enemy with the same stats, e.g. a second minion">Copy {e.name || 'enemy'}</button>
+        {(state.foes.length > 1 || e.name !== 'Enemy' || e.maxHealth > 0) && (
+          <button className="ghost danger" onClick={() => confirm(`Remove ${state.foes.length > 1 ? `all ${state.foes.length} enemies` : e.name} from this fight? Their traps, shields, auras and DoTs go too. Saved enemies are kept.`) && dispatch({ type: 'clearFoes' })}>
+            Remove all enemies
+          </button>
+        )}
+      </div>
     </section>
   );
 }

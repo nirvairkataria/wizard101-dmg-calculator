@@ -2,7 +2,7 @@ import { affectsSchool, readOrder, stackKey } from './stacking';
 import { critInfo } from './crit';
 import { applyGambit, effectSide, evaluateGambit, type GambitEval } from './gambit';
 import type {
-  BuffInstance, EnemyStats, GambitDef, LogEntry, PlayerStats, School, Settings, Step, TrackedEffect,
+  BuffInstance, EnemyStats, Foe, GambitDef, LogEntry, PlayerStats, School, Settings, Step, TrackedEffect,
 } from './types';
 
 /** Buffs on the board at the moment a cast resolved (after any gambit removals). */
@@ -30,6 +30,8 @@ export interface CastRecord {
   hotUid?: string;
   gambitNote?: string;
   reconciled?: string;
+  /** The enemy it hit (Foe.uid). */
+  foe?: string;
 }
 
 export interface BattleState {
@@ -55,6 +57,20 @@ export interface BattleState {
   /** Damage you took from DoTs on you. */
   damageTaken: number;
   casts: CastRecord[];
+  /**
+   * Several enemies: `enemy` and `enemyAura` above are the bubble of the enemy in focus (`focus`);
+   * the other enemies' bubbles are kept in `foes`, keyed by Foe.uid.
+   */
+  focus?: string;
+  foes?: Record<string, Bubble>;
+  /** Net damage on each enemy (damage minus healing it received), keyed by Foe.uid. */
+  foeDamage?: Record<string, number>;
+}
+
+/** An enemy's bubble: its wards (traps, shields, absorbs) and its aura. */
+export interface Bubble {
+  enemy: BuffInstance[];
+  enemyAura: BuffInstance | null;
 }
 
 export const emptyBattle = (): BattleState => ({
@@ -66,8 +82,10 @@ export const emptyBattle = (): BattleState => ({
 export interface CastInput {
   name: string;
   school: School;
-  hits: { school: School; base: number }[];
-  dot?: { total: number; rounds: number };
+  hits: { school: School; base: number; all?: boolean }[];
+  dot?: { total: number; rounds: number; all?: boolean };
+  /** The whole spell hits every enemy. */
+  aoe?: boolean;
   heal?: number;
   hot?: { total: number; rounds: number };
   drainPct?: number;
@@ -79,8 +97,11 @@ export interface CastInput {
 
 export interface Ctx {
   player: PlayerStats;
+  /** The enemy being hit (in focus, or the current target of a multi-target cast). */
   enemy: EnemyStats;
   settings: Settings;
+  /** Every enemy in the fight, so DoTs on each tick against its own stats. */
+  foes?: Foe[];
 }
 
 export interface PartResult {
@@ -342,7 +363,7 @@ export function resolveCast(state0: BattleState, input0: CastInput, ctx: Ctx, cr
     steps.push({ label: 'Per tick (before target)', detail: `${ticks.length} × ${ticks[0]}`, value: ticks[0], kind: 'info' });
     steps.push({ label: 'Est. per tick after resist', detail: 'future traps/shields apply when it ticks', value: perTickEst, kind: 'info' });
     parts.push({ label: `${input.name} — over time`, school, kind: 'dot', steps, value: total, estimate: dotEstimate, perTick: ticks });
-    dotEffect = { uid: newUid(), kind: 'dot', on: 'enemy', name: input.name, school, ticks, totalTicks: ticks.length, done: 0, projected: dotEstimate, pierce, crit, castRound: state.round };
+    dotEffect = { uid: newUid(), kind: 'dot', on: 'enemy', name: input.name, school, ticks, totalTicks: ticks.length, done: 0, projected: dotEstimate, pierce, crit, castRound: state.round, ...(state.focus ? { foe: state.focus } : {}) };
   }
 
   // Healing.
@@ -421,10 +442,19 @@ export interface TickReport {
   steps: Step[];
 }
 
-/** Advance one round: tick every DoT/HoT (through the target's current wards), age the aura. */
+/** Advance one round: tick every DoT/HoT (each through its target's current wards), age the auras. */
 export function nextRound(state: BattleState, ctx: Ctx): { state: BattleState; ticks: TickReport[] } {
-  let enemy = state.enemy;
   let you = state.you;
+  // Every enemy's bubble, worked on in place and written back at the end.
+  const bubbles = new Map<string, Bubble>();
+  const focus = state.focus ?? '';
+  const bubble = (uid: string) => {
+    if (!bubbles.has(uid)) bubbles.set(uid, bubbleOf(state, uid));
+    return bubbles.get(uid)!;
+  };
+  const statsOf = (uid: string): EnemyStats => ctx.foes?.find((f) => f.uid === uid) ?? ctx.enemy;
+  const foeDamage: Record<string, number> = { ...(state.foeDamage ?? (focus ? { [focus]: damageOn(state, focus) } : {})) };
+  const multi = (ctx.foes?.length ?? 1) > 1;
   const reports: TickReport[] = [];
   const log = [...state.log];
   let damage = 0;
@@ -441,16 +471,19 @@ export function nextRound(state: BattleState, ctx: Ctx): { state: BattleState; t
     const [tick, ...rest] = e.ticks;
     const t: Tracker = { usedYou: new Set(), usedEnemy: new Set(), duplicates: new Set() };
     const steps: Step[] = [{ label: 'Tick', value: tick, kind: 'base' }];
-    const view: BattleState = { ...state, enemy, you };
     const side = effectSide(e);
+    const fid = e.foe ?? focus;
+    const bub = side === 'enemy' ? bubble(fid) : null;
+    const view: BattleState = bub ? { ...state, you, enemy: bub.enemy, enemyAura: bub.enemyAura } : { ...state, you };
+    const fctx: Ctx = side === 'enemy' ? { ...ctx, enemy: statsOf(fid) } : ctx;
     let amount: number;
     if (e.manual || (side === 'you' && e.kind === 'dot') || (side === 'enemy' && e.kind === 'hot')) {
       // Effects added by hand, enemy HoTs and DoTs on you tick for the number entered.
       amount = tick;
     } else if (e.kind === 'dot') {
-      amount = targetSideDamage(tick, e.school, e.pierce, view, ctx, t, steps, ctx.settings.dotTicksUseWards);
+      amount = targetSideDamage(tick, e.school, e.pierce, view, fctx, t, steps, ctx.settings.dotTicksUseWards);
     } else {
-      amount = targetSideHeal(tick, view, ctx, t, steps, ctx.settings.dotTicksUseWards);
+      amount = targetSideHeal(tick, view, fctx, t, steps, ctx.settings.dotTicksUseWards);
     }
     if (e.manual && side === 'enemy' && e.kind === 'dot') otherDamage += amount;
     else if (side === 'enemy' && e.kind === 'dot') damage += amount;
@@ -458,13 +491,15 @@ export function nextRound(state: BattleState, ctx: Ctx): { state: BattleState; t
     else if (e.kind === 'dot') damageTaken += amount;
     else if (e.manual) otherHealing += amount;
     else healing += amount;
-    enemy = enemy.filter((b) => !t.usedEnemy.has(b.uid));
+    if (side === 'enemy') foeDamage[fid] = (foeDamage[fid] ?? 0) + (e.kind === 'dot' ? amount : -amount);
+    if (bub) bubbles.set(fid, { ...bub, enemy: bub.enemy.filter((b) => !t.usedEnemy.has(b.uid)) });
     you = you.filter((b) => !t.usedYou.has(b.uid));
     reports.push({ effect: e.name, kind: e.kind, amount, steps });
     const tickNo = e.totalTicks - rest.length;
+    const where = side === 'you' ? 'on you' : multi ? `on ${statsOf(fid).name}` : 'on the enemy';
     log.push({
       round: nextRoundNo,
-      text: `${e.name} ${e.kind === 'dot' ? 'ticked for' : 'healed'} ${fmt(amount)} ${side === 'you' ? 'on you' : 'on the enemy'} (${tickNo}/${e.totalTicks})${e.manual ? ' [manual]' : ''}`,
+      text: `${e.name} ${e.kind === 'dot' ? 'ticked for' : 'healed'} ${fmt(amount)} ${where} (${tickNo}/${e.totalTicks})${e.manual ? ' [manual]' : ''}`,
       ...(e.kind === 'dot' && side === 'enemy' ? { damage: amount } : e.kind === 'hot' && side === 'you' ? { heal: amount } : {}),
     });
     if (rest.length) effects.push({ ...e, ticks: rest, done: e.done + amount });
@@ -481,12 +516,17 @@ export function nextRound(state: BattleState, ctx: Ctx): { state: BattleState; t
     return { ...a, roundsLeft: left };
   };
   const aura = age(state.aura, '');
-  const enemyAura = age(state.enemyAura, ' (enemy)');
+  let next: BattleState = { ...state, you, aura };
+  for (const uid of [focus, ...Object.keys(state.foes ?? {})]) {
+    const bub = bubble(uid);
+    const name = multi ? statsOf(uid).name : 'enemy';
+    next = withBubble(next, uid, { ...bub, enemyAura: age(bub.enemyAura, ` (${name})`) });
+  }
   log.push({ round: nextRoundNo, text: `— Round ${nextRoundNo} —` });
 
   return {
     state: {
-      ...state, round: nextRoundNo, enemy, you, aura, enemyAura, effects, log,
+      ...next, round: nextRoundNo, effects, log, foeDamage,
       damageDealt: state.damageDealt + damage,
       healingDone: state.healingDone + healing,
       otherDamage: (state.otherDamage ?? 0) + otherDamage,
@@ -495,6 +535,141 @@ export function nextRound(state: BattleState, ctx: Ctx): { state: BattleState; t
       damageTaken: (state.damageTaken ?? 0) + damageTaken,
     },
     ticks: reports,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Several enemies. The enemy in focus keeps its bubble in state.enemy / state.enemyAura (so every
+// single-target function works unchanged); the others are parked in state.foes.
+
+export function bubbleOf(b: BattleState, uid: string): Bubble {
+  if (!b.focus || uid === b.focus) return { enemy: b.enemy, enemyAura: b.enemyAura ?? null };
+  return b.foes?.[uid] ?? { enemy: [], enemyAura: null };
+}
+
+export function withBubble(b: BattleState, uid: string, bub: Bubble): BattleState {
+  if (!b.focus || uid === b.focus) return { ...b, enemy: bub.enemy, enemyAura: bub.enemyAura };
+  return { ...b, foes: { ...(b.foes ?? {}), [uid]: bub } };
+}
+
+/** Move the focus to another enemy: park the current bubble, bring that enemy's forward. */
+export function refocus(b: BattleState, uid: string): BattleState {
+  if (b.focus === uid) return b;
+  const foes = { ...(b.foes ?? {}) };
+  if (b.focus) foes[b.focus] = { enemy: b.enemy, enemyAura: b.enemyAura ?? null };
+  const bub = foes[uid] ?? { enemy: [], enemyAura: null };
+  delete foes[uid];
+  return { ...b, focus: uid, foes, enemy: bub.enemy, enemyAura: bub.enemyAura };
+}
+
+/** Drop an enemy from the fight: its bubble, the effects on it and its damage count. */
+export function removeFoeFromBattle(b: BattleState, uid: string): BattleState {
+  const foes = { ...(b.foes ?? {}) };
+  delete foes[uid];
+  const foeDamage = { ...(b.foeDamage ?? {}) };
+  delete foeDamage[uid];
+  const effects = b.effects.filter((e) => effectSide(e) !== 'enemy' || (e.foe ?? b.focus) !== uid);
+  const out = { ...b, foes, foeDamage, effects };
+  return b.focus === uid ? { ...out, enemy: [], enemyAura: null, focus: undefined } : out;
+}
+
+/** Net damage on an enemy so far (older saves only have the totals, which belong to the one enemy). */
+export function damageOn(b: BattleState, uid: string): number {
+  if (b.foeDamage) return b.foeDamage[uid] ?? 0;
+  return uid === b.focus || !b.focus ? b.damageDealt + (b.otherDamage ?? 0) - (b.enemyHealed ?? 0) : 0;
+}
+
+export interface TargetResult {
+  foe: Foe;
+  primary: boolean;
+  damage: number;
+  dotEstimate: number;
+}
+
+export interface MultiResult extends CastResult {
+  targets: TargetResult[];
+}
+
+/** The parts of a spell that land on a target other than the main one. */
+export function sideInput(input: CastInput): CastInput | null {
+  if (input.aoe) return { ...input, heal: undefined, hot: undefined };
+  const hits = input.hits.filter((h) => h.all);
+  const dot = input.dot?.all ? input.dot : undefined;
+  if (!hits.length && !dot) return null;
+  return { ...input, hits, dot, heal: undefined, hot: undefined, gambit: undefined };
+}
+
+/** Does any part of the spell hit more than one enemy? */
+export const hitsSeveral = (input: CastInput) => !!input.aoe || input.hits.some((h) => h.all) || !!input.dot?.all;
+
+/**
+ * Cast at several enemies. The main target gets the whole spell; each other target gets the parts
+ * that hit everyone (the whole spell for an AoE). Your blades and charms are used once for the
+ * cast; each enemy's traps, shields and aura apply to its own hit.
+ */
+export function resolveTargets(state: BattleState, input: CastInput, ctx: Ctx, crit: boolean, targets: Foe[], primaryUid: string): MultiResult {
+  const order = [...targets].sort((a, b) => Number(b.uid === primaryUid) - Number(a.uid === primaryUid));
+  const multi = (ctx.foes?.length ?? 1) > 1;
+  const origYou = state.you;
+  const youEffects = (b: BattleState) => b.effects.filter((e) => effectSide(e) === 'you');
+  const focus = state.focus ?? '';
+
+  let cur = state;
+  const all: CastResult[] = [];
+  const results: TargetResult[] = [];
+  order.forEach((foe, i) => {
+    const isPrimary = foe.uid === primaryUid;
+    const inp0 = isPrimary ? input : sideInput(input);
+    if (!inp0) return;
+    const inp = multi ? { ...inp0, name: `${input.name} → ${foe.name}` } : inp0;
+    const bub = bubbleOf(cur, foe.uid);
+    const onFoe = cur.effects.filter((e) => effectSide(e) === 'enemy' && (e.foe ?? focus) === foe.uid);
+    const view: BattleState = {
+      ...cur,
+      you: all.length === 0 ? cur.you : origYou,
+      enemy: bub.enemy,
+      enemyAura: bub.enemyAura,
+      effects: [...youEffects(all.length === 0 ? cur : state), ...onFoe],
+    };
+    const r = resolveCast(view, inp, { ...ctx, enemy: foe }, crit);
+    const ns = r.newState;
+    const seen = new Set(view.effects.map((e) => e.uid));
+    const kept = new Set(ns.effects.map((e) => e.uid));
+    const removed = [...seen].filter((u) => !kept.has(u));
+    const added = ns.effects.filter((e) => !seen.has(e.uid)).map((e) => (effectSide(e) === 'enemy' ? { ...e, foe: foe.uid } : e));
+    const casts = ns.casts.map((c, j) => (j === ns.casts.length - 1 ? { ...c, foe: foe.uid } : c));
+    const foeDamage = { ...(cur.foeDamage ?? {}) };
+    foeDamage[foe.uid] = (foeDamage[foe.uid] ?? damageOn(cur, foe.uid)) + r.instantDamage;
+    cur = withBubble({
+      ...cur,
+      you: all.length === 0 ? ns.you : cur.you,
+      effects: [...cur.effects.filter((e) => !removed.includes(e.uid)), ...added],
+      log: ns.log, damageDealt: ns.damageDealt, healingDone: ns.healingDone, casts, foeDamage,
+    }, foe.uid, { enemy: ns.enemy, enemyAura: ns.enemyAura ?? null });
+    all.push(r);
+    results.push({ foe, primary: isPrimary, damage: r.instantDamage, dotEstimate: r.dotEstimate });
+    void i;
+  });
+
+  if (!all.length) {
+    // Nothing to hit (e.g. no target picked): resolve against the enemy in focus without changing it.
+    const r = resolveCast(state, input, ctx, crit);
+    return { ...r, targets: [] };
+  }
+  const first = all[0];
+  const union = (f: (r: CastResult) => Set<string>) => new Set(all.flatMap((r) => [...f(r)]));
+  return {
+    ...first,
+    parts: all.flatMap((r) => r.parts),
+    instantDamage: all.reduce((a, r) => a + r.instantDamage, 0),
+    instantHeal: all.reduce((a, r) => a + r.instantHeal, 0),
+    dotEstimate: all.reduce((a, r) => a + r.dotEstimate, 0),
+    hotEstimate: all.reduce((a, r) => a + r.hotEstimate, 0),
+    usedEnemy: union((r) => r.usedEnemy),
+    duplicates: union((r) => r.duplicates),
+    gambitRemoved: union((r) => r.gambitRemoved),
+    newState: cur,
+    targets: results,
   };
 }
 
@@ -508,6 +683,7 @@ export function addManualEffect(state: BattleState, e: { kind: 'dot' | 'hot'; on
   const effect: TrackedEffect = {
     uid: newUid(), kind: e.kind, on: e.on, manual: true, name: e.name, school: e.school,
     ticks: Array.from({ length: n }, () => e.perTick), totalTicks: n, done: 0, projected: e.perTick * n, pierce: 0, crit: false, castRound: state.round,
+    ...(e.on === 'enemy' && state.focus ? { foe: state.focus } : {}),
   };
   return { ...state, effects: [...state.effects, effect], log: [...state.log, { round: state.round, text: `Added ${e.kind.toUpperCase()} ${e.name} on ${e.on === 'you' ? 'you' : 'the enemy'}: ${n} × ${fmt(e.perTick)}` }] };
 }
@@ -574,9 +750,12 @@ export function applyReconcile(state: BattleState, castId: string, mods: Reconci
     ...rec, crit: mods.crit, pre: reconcileBoard(rec, mods), damage, heal,
     reconciled: (rec.reconciled ? rec.reconciled + '; ' : '') + note,
   };
+  const fid = rec.foe ?? state.focus;
+  const foeDamage = fid ? { ...(state.foeDamage ?? {}), [fid]: damageOn(state, fid) + dDmg } : state.foeDamage;
   return {
     ...state,
     effects,
+    foeDamage,
     damageDealt: state.damageDealt + dDmg,
     healingDone: state.healingDone + dHeal,
     casts: state.casts.map((c) => (c.id === castId ? updated : c)),

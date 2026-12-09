@@ -84,12 +84,16 @@ export interface Hit {
   school: School;
   min: number;
   max: number;
+  /** This part hits every enemy (e.g. Sun Serpent's 330 to all), even on a single-target spell. */
+  all?: boolean;
 }
 
 export interface OverTime {
   /** Total over all rounds (before modifiers). */
   total: number;
   rounds: number;
+  /** This part lands on every enemy (e.g. Avenging Fossil's DoT). */
+  all?: boolean;
 }
 
 /** What a gambit/ramp counts. */
@@ -201,6 +205,11 @@ export interface SavedEnemy extends EnemyStats {
   id: string;
 }
 
+/** One enemy in the current fight. */
+export interface Foe extends EnemyStats {
+  uid: string;
+}
+
 /** A saved set of buffs on yourself (blades, weaknesses, heal modifiers and an optional aura). */
 export interface BuffPreset {
   id: string;
@@ -251,6 +260,8 @@ export interface TrackedEffect {
   pierce: number;
   crit: boolean;
   castRound: number;
+  /** For effects on an enemy: which one (Foe.uid). Missing = the enemy in focus. */
+  foe?: string;
 }
 
 export interface LogEntry {

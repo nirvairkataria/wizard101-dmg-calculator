@@ -27,6 +27,13 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   rank, location, minions and the rest go in the notes, so you can search saved bosses by area. Crit chance and crit multiplier are worked out from your crit rating against the target's block
   (PvE formula), or you can enter them manually. Shields go on the enemy bubble, where pierce
   eats through them before reducing resist.
+* **Several enemies**: **+ Add enemy** (or **Copy** for a second identical minion) at the bottom of Target,
+  tabs to switch between them, and **Remove all enemies** to clear between battles. Each enemy has its own
+  stats, traps and shields, aura, DoTs and health bar.
+* **AoE and target picking**: spells know whether they hit one enemy or all of them ("Hits" on the spell),
+  and mixed spells such as Sun Serpent mark the part that hits everyone. On the Result, pick the target of
+  a single-target spell or tick which enemies an AoE hits (defeated enemies are left out). Your blades are
+  used once per cast; each enemy's traps and shields apply to its own hit, and you see the damage on each.
 * **Gambits, ramps and spellement paths**: give a spell a gambit (count HoTs, shields, charms … on you
   or the enemy, with a threshold or a per-item scale, and set the payout), and save it as a path/variant.
   Thundering Jinn is included. Gambits clear what they count before buffs apply.

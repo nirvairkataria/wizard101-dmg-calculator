@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { resolveCast } from '../engine/calc';
+import { bubbleOf, resolveTargets } from '../engine/calc';
 import { affectsSchool } from '../engine/stacking';
 import { critInfo } from '../engine/crit';
 import type { School } from '../engine/types';
 import { ctxOf, useStore } from '../state/store';
+import { TargetPicker, castTargets } from './Foes';
 import { BuffBoard } from './BuffBoard';
 import { EnemyPanel } from './EnemyPanel';
 import { Results } from './Results';
@@ -18,9 +19,19 @@ export function CalculatorPage() {
 
   const preview = useMemo(() => {
     if (!input) return null;
-    return { normal: resolveCast(state.battle, input, ctx, false), crit: resolveCast(state.battle, input, ctx, true) };
+    const { targets, primary } = castTargets(state, input);
+    return { normal: resolveTargets(state.battle, input, ctx, false, targets, primary), crit: resolveTargets(state.battle, input, ctx, true, targets, primary) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.battle, state.draft, state.player, state.enemy, state.settings]);
+  }, [state.battle, state.draft, state.player, state.foes, state.aoeSkip, state.settings]);
+
+  // Each target's own crit chance (block rating, Conviction), for the expected damage.
+  const perTarget = preview && input ? preview.normal.targets.map((t, i) => ({
+    foe: t.foe,
+    normal: t.damage,
+    crit: preview.crit.targets[i]?.damage ?? t.damage,
+    dot: t.dotEstimate,
+    chance: critInfo({ ...ctx, enemy: t.foe }, input.school, 'damage', { ...state.battle, ...bubbleOf(state.battle, t.foe.uid) }).chance,
+  })) : [];
 
   const schools: School[] = input ? [...new Set([input.school, ...input.hits.map((h) => h.school)])] : [];
   const active = new Set<string>();
@@ -53,6 +64,8 @@ export function CalculatorPage() {
               school={input.school}
               dmgCrit={critInfo(ctx, input.school, 'damage', b)}
               healCrit={critInfo(ctx, input.school, 'healing', b)}
+              perTarget={perTarget}
+              picker={<TargetPicker input={input} />}
               onCast={(crit) => dispatch({ type: 'battle', battle: (crit ? preview.crit : preview.normal).newState })}
             />
           )}

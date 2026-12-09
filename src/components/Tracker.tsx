@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { fmt } from '../engine/calc';
+import { damageOn, fmt } from '../engine/calc';
 import { effectSide } from '../engine/gambit';
 import { SCHOOL_INFO } from '../data/schools';
 import type { School, TrackedEffect } from '../engine/types';
-import { useStore } from '../state/store';
+import { focusedFoe, useStore } from '../state/store';
 import { Icon } from './Icon';
 import { Num, SchoolSelect } from './common';
 
 export function RoundBar() {
   const { state, dispatch } = useStore();
   const b = state.battle;
-  const hp = state.enemy.maxHealth;
-  const left = Math.max(0, hp - b.damageDealt - (b.otherDamage ?? 0) + (b.enemyHealed ?? 0));
+  const bars = state.foes.filter((f) => f.maxHealth > 0);
+  const focus = focusedFoe(state).uid;
   return (
     <section className="card round-bar">
       <div className="round-no">Round <b>{b.round}</b></div>
@@ -25,10 +25,19 @@ export function RoundBar() {
           {b.otherHealing > 0 && <span>Healed by others <b>{fmt(b.otherHealing)}</b></span>}
         </div>
       )}
-      {hp > 0 && (
-        <div className="hp" title={`${state.enemy.name}: ${fmt(left)} / ${fmt(hp)}`}>
-          <div className="hp-fill" style={{ width: `${(left / hp) * 100}%` }} />
-          <span>{state.enemy.name}: {fmt(Math.floor(left))} / {fmt(hp)}</span>
+      {bars.length > 0 && (
+        <div className={'hp-bars' + (bars.length > 1 ? ' several' : '')}>
+          {bars.map((f) => {
+            const hp = f.maxHealth;
+            const left = Math.max(0, hp - damageOn(b, f.uid));
+            return (
+              <button key={f.uid} className={'hp' + (f.uid === focus && bars.length > 1 ? ' on' : '')} title={`${f.name}: ${fmt(Math.floor(left))} / ${fmt(hp)}. Click to target it.`}
+                onClick={() => dispatch({ type: 'focusFoe', uid: f.uid })}>
+                <div className="hp-fill" style={{ width: `${(left / hp) * 100}%` }} />
+                <span>{f.name}: {fmt(Math.floor(left))} / {fmt(hp)}</span>
+              </button>
+            );
+          })}
         </div>
       )}
       <div className="row gap">
@@ -41,7 +50,8 @@ export function RoundBar() {
 }
 
 function AddEffectForm({ advanced }: { advanced: boolean }) {
-  const { dispatch } = useStore();
+  const { state, dispatch } = useStore();
+  const foe = state.foes.length > 1 ? focusedFoe(state).name : 'enemy';
   const [kind, setKind] = useState<'dot' | 'hot'>('hot');
   const [on, setOn] = useState<'you' | 'enemy'>('you');
   const [name, setName] = useState('');
@@ -49,8 +59,8 @@ function AddEffectForm({ advanced }: { advanced: boolean }) {
   const [perTick, setPerTick] = useState(100);
   const [rounds, setRounds] = useState(3);
   const combos = advanced
-    ? [['hot', 'you', 'HoT on you'], ['dot', 'enemy', 'DoT on enemy'], ['hot', 'enemy', 'HoT on enemy'], ['dot', 'you', 'DoT on you']]
-    : [['hot', 'you', 'HoT on you'], ['dot', 'enemy', 'DoT on enemy']];
+    ? [['hot', 'you', 'HoT on you'], ['dot', 'enemy', `DoT on ${foe}`], ['hot', 'enemy', `HoT on ${foe}`], ['dot', 'you', 'DoT on you']]
+    : [['hot', 'you', 'HoT on you'], ['dot', 'enemy', `DoT on ${foe}`]];
   return (
     <div className="add-effect row gap wrap">
       <select value={`${kind}|${on}`} onChange={(e) => { const [k, o] = e.target.value.split('|'); setKind(k as 'dot' | 'hot'); setOn(o as 'you' | 'enemy'); }}>
@@ -66,15 +76,16 @@ function AddEffectForm({ advanced }: { advanced: boolean }) {
 }
 
 function EffectRow({ e, removing }: { e: TrackedEffect; removing: boolean }) {
-  const { dispatch } = useStore();
+  const { state, dispatch } = useStore();
   const side = effectSide(e);
+  const foeName = state.foes.length > 1 ? state.foes.find((f) => f.uid === (e.foe ?? state.battle.focus))?.name ?? 'a removed enemy' : 'the enemy';
   return (
     <tr style={{ ['--c' as string]: SCHOOL_INFO[e.school].color }} className={removing ? 'removing' : ''}>
       <td>
         <Icon name={e.kind} size={16} /> {e.name} {e.crit && <span className="badge badge-crit">crit</span>}
         {e.manual && <span className="badge">manual</span>}
         {removing && <span className="badge badge-gambit">gambit removes</span>}
-        <div className="hint">{e.kind.toUpperCase()} on {side === 'you' ? 'you' : 'the enemy'} · since round {e.castRound}</div>
+        <div className="hint">{e.kind.toUpperCase()} on {side === 'you' ? 'you' : foeName} · since round {e.castRound}</div>
       </td>
       <td>{fmt(e.ticks[0] ?? 0)}{!e.manual && <div className="hint">{side === 'enemy' && e.kind === 'dot' ? 'before target modifiers' : side === 'you' && e.kind === 'hot' ? 'before incoming' : ''}</div>}</td>
       <td>{e.ticks.length} / {e.totalTicks}</td>

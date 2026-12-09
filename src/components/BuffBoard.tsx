@@ -5,7 +5,8 @@ import { SOURCES, SOURCE_BY_ID } from '../data/sources';
 import { CAST_SCHOOL_COLOR } from '../data/schools';
 import { makeBuff } from '../engine/defaults';
 import type { BuffDef, BuffInstance, BuffPreset, SourceId } from '../engine/types';
-import { slotOf, useStore } from '../state/store';
+import { focusedFoe, slotOf, useStore } from '../state/store';
+import { FoeTabs } from './Foes';
 import { Icon } from './Icon';
 import { SearchSelect, type Option } from './SearchSelect';
 import { AffectsPicker, Num, affectsLabel } from './common';
@@ -254,6 +255,7 @@ export function EnemyAuraSlot({ active }: { active: boolean }) {
 export function BuffBoard({ used, dups, active, gambit }: { used: Set<string>; dups: Set<string>; active: Set<string>; gambit: Set<string> }) {
   const { state, dispatch } = useStore();
   const b = state.battle;
+  const several = state.foes.length > 1;
   const status = (x: BuffInstance): BuffStatus => (gambit.has(x.uid) ? 'gambit' : used.has(x.uid) ? 'used' : dups.has(x.uid) ? 'dup' : active.has(x.uid) ? 'active' : 'idle');
   const list = (items: BuffInstance[], title: string, hint: string, readOrder: string, extra?: ReactNode) => (
     <div className="bubble">
@@ -277,7 +279,7 @@ export function BuffBoard({ used, dups, active, gambit }: { used: Set<string>; d
       <BuffSearch />
       <div className="bubbles">
         {list(b.you, 'On you', 'blades, weaknesses, heal modifiers' + (state.settings.showAdvanced ? ', shields on you' : ''), ord(state.settings.charmOrder), <PresetBar />)}
-        {list(b.enemy, 'On the enemy', 'traps, shields, absorbs' + (state.settings.showAdvanced ? ', the enemy\u2019s own charms' : ''), ord(state.settings.wardOrder))}
+        {list(b.enemy, several ? `On ${focusedFoe(state).name}` : 'On the enemy', 'traps, shields, absorbs' + (state.settings.showAdvanced ? ', the enemy\u2019s own charms' : ''), ord(state.settings.wardOrder), several ? <FoeTabs /> : undefined)}
       </div>
       <div className="slots">
         <div className="slot">

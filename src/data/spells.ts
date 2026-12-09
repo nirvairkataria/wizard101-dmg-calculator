@@ -13,7 +13,9 @@ import type { GambitDef, School, SpellDef } from '../engine/types';
  *  - 'X' spells: the numbers are PER PIP.
  *  - Bombs (damage that lands a few rounds later) are entered as damage over time with the same
  *    total, since the calculator has no delayed-blast effect.
- *  - Random-target and "all enemies" spells hit one target here; the result is per target.
+ *  - "aoe" spells hit every enemy. Spells with one part on a single target and another part on
+ *    everyone mark that part with "all" (a 4th hit value of 1, or dotAll), e.g. Sun Serpent.
+ *  - Random-target spells hit the target you pick.
  *  - Effects the calculator doesn't model (stuns, pip changes, Shadow bonus effects ...) are in
  *    the spell's note.
  */
@@ -29,9 +31,11 @@ interface CardOpts {
   aoe?: 1;
   /** Single hit in the spell's school: a value or [min, max]. */
   d?: Num2;
-  /** Several hits: [school, min, max?]. */
-  hits?: [School, number, number?][];
+  /** Several hits: [school, min, max?, all?] (all = 1: this hit lands on every enemy). */
+  hits?: [School, number, number?, 1?][];
   dot?: [number, number];
+  /** The DoT lands on every enemy while the rest of the spell hits one. */
+  dotAll?: 1;
   bomb?: 1;
   heal?: number;
   hot?: [number, number];
@@ -46,7 +50,7 @@ interface CardOpts {
 
 function c(name: string, school: School, pips: number | 'X', o: CardOpts): SpellDef {
   const hits = o.hits
-    ? o.hits.map(([s, min, max]) => ({ school: s, min, max: max ?? min }))
+    ? o.hits.map(([s, min, max, all]) => ({ school: s, min, max: max ?? min, ...(all ? { all: true } : {}) }))
     : o.d !== undefined
       ? [{ school, min: Array.isArray(o.d) ? o.d[0] : o.d, max: Array.isArray(o.d) ? o.d[1] : o.d }]
       : [];
@@ -59,7 +63,7 @@ function c(name: string, school: School, pips: number | 'X', o: CardOpts): Spell
     pips,
     kind: isDamage ? 'damage' : 'heal',
     hits,
-    dot: o.dot ? { total: o.dot[0], rounds: o.dot[1] } : undefined,
+    dot: o.dot ? { total: o.dot[0], rounds: o.dot[1], ...(o.dotAll ? { all: true } : {}) } : undefined,
     heal: o.heal ? { min: o.heal, max: o.heal } : undefined,
     hot: o.hot ? { total: o.hot[0], rounds: o.hot[1] } : undefined,
     drainPct: o.drainPct,
@@ -129,7 +133,7 @@ const CARDS: SpellDef[] = [
   c('Anubis', 'death', 7, { lvl: 170, acc: 85, d: 665, v: 'Anubis spellement path' }),
   c("Anubis' Bite", 'death', 5, { lvl: 170, acc: 85, d: 455, v: 'Anubis spellement path', t: '455 Death damage and +30% Death blade ×2.' }),
   c("Anubis' Grasp", 'death', 7, { lvl: 170, acc: 85, d: 610, v: 'Anubis spellement path', t: '610 Death damage and, with a Shadow pip, -65% incoming healing on the target (4 rounds).' }),
-  c('Avenging Fossil', 'death', 10, { acc: 85, nopvp: 1, d: [710, 810], t: '710-810 Death damage, and 260 Death over 3 rounds to all enemies.' }),
+  c('Avenging Fossil', 'death', 10, { acc: 85, nopvp: 1, d: [710, 810], dot: [260, 3], dotAll: 1, t: '710-810 Death damage, and 260 Death over 3 rounds to all enemies.' }),
   c('Bad Juju', 'death', 3, { acc: 100, nopvp: 1, d: 300, t: '300 Death damage and a -90% weakness on the target.' }),
   c('Banshee', 'death', 3, { acc: 85, d: [245, 305] }),
   c('Call of Khrulhu', 'death', 5, { acc: 85, nopvp: 1, aoe: 1, d: 315, drainPct: 50, t: '315 Death drain to all enemies.' }),
@@ -212,7 +216,7 @@ const CARDS: SpellDef[] = [
   c('Scion of Fire', 'fire', 11, { acc: 75, nopvp: 1, d: 1120, g: { side: 'enemy', counts: 'trap', mode: 'threshold', min: 6, max: 6, consumes: true, payout: 'setBase', amount: 2240, text: 'Gambit 6+ traps: 2,240 Fire damage' }, t: '1120 Fire damage, or Gambit 6+ traps → 2240.' }),
   c('Scorching Scimitars', 'fire', 4, { lvl: 118, acc: 75, d: 220, hot: [420, 3], t: '220 Fire to a random enemy and 420 heal over 3 rounds.' }),
   c('Shade Scimitars', 'fire', 4, { acc: 75, nopvp: 1, d: 1015, v: 'Shadow version of Scorching Scimitars', t: 'Needs a Shadow pip. 1015 Fire to a random enemy and a Shadow bonus effect.' }),
-  c('Sun Serpent', 'fire', 10, { acc: 75, nopvp: 1, d: [785, 885], t: '785-885 Fire damage, and 330 Fire to all enemies.' }),
+  c('Sun Serpent', 'fire', 10, { acc: 75, nopvp: 1, hits: [['fire', 785, 885], ['fire', 330, 330, 1]], t: '785-885 Fire damage, and 330 Fire to all enemies.' }),
   c('Sunbird', 'fire', 3, { acc: 75, d: [295, 355] }),
   c('Tenebrous Trebuchet', 'fire', 5, { acc: 75, nopvp: 1, d: 1585, v: "Shadow version of S'more Machine", t: 'Needs a Shadow pip. 1585 Fire damage, +70% Fire over-time trap ×6, and a Shadow bonus effect.' }),
   c('The Chariot', 'fire', 10, { lvl: 170, acc: 75, d: 830, hot: [450, 3], t: '830 Fire damage, 450 heal over 3 rounds, and +40% Fire trap.' }),

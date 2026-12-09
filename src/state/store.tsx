@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
-import { addManualEffect, applyReconcile, emptyBattle, newUid, nextRound, removeEffect, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
+import { addManualEffect, applyReconcile, damageOn, emptyBattle, newUid, nextRound, refocus, removeEffect, removeFoeFromBattle, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
 import { defaultEnemy, defaultPlayer, defaultSettings } from '../engine/defaults';
-import type { BuffInstance, BuffPreset, EnemyStats, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef } from '../engine/types';
+import { effectSide } from '../engine/gambit';
+import type { BuffInstance, BuffPreset, EnemyStats, Foe, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef } from '../engine/types';
 
 /** Editable copy of the selected spell (all numbers can be overridden by the user). */
 export interface SpellDraft {
@@ -14,9 +15,13 @@ export interface SpellDraft {
   school: SpellDef['school'];
   isX: boolean;
   pips: number;
-  hits: { school: SpellDef['school']; min: number; max: number; base: number }[];
+  hits: { school: SpellDef['school']; min: number; max: number; base: number; all?: boolean }[];
   dotTotal: number;
   dotRounds: number;
+  /** The DoT lands on every enemy (only matters when the spell isn't an AoE). */
+  dotAll?: boolean;
+  /** The whole spell hits every enemy. */
+  aoe?: boolean;
   heal: number;
   hotTotal: number;
   hotRounds: number;
@@ -26,7 +31,10 @@ export interface SpellDraft {
 
 export interface AppState {
   player: PlayerStats;
-  enemy: EnemyStats;
+  /** Every enemy in the fight. The one in focus is state.battle.focus (see focusedFoe). */
+  foes: Foe[];
+  /** Enemies left out of AoE spells (e.g. already defeated). */
+  aoeSkip: string[];
   settings: Settings;
   battle: BattleState;
   history: BattleState[];
@@ -39,6 +47,11 @@ export interface AppState {
 export type Action =
   | { type: 'player'; player: PlayerStats }
   | { type: 'enemy'; enemy: EnemyStats }
+  | { type: 'addFoe'; copy?: boolean }
+  | { type: 'removeFoe'; uid: string }
+  | { type: 'clearFoes' }
+  | { type: 'focusFoe'; uid: string }
+  | { type: 'toggleAoeSkip'; uid: string }
   | { type: 'settings'; settings: Settings }
   | { type: 'draft'; draft: SpellDraft | null }
   | { type: 'battle'; battle: BattleState; snapshot?: boolean }
@@ -65,26 +78,60 @@ const KEY = 'w101-dmg-calc:v1';
 /** Bump when a default changes in a way saved settings should pick up. */
 const DATA_VERSION = 2;
 
+const newFoe = (name = 'Enemy'): Foe => ({ ...defaultEnemy(), name, uid: 'foe-' + newUid() });
+/** Fill in any fields an older save is missing. */
+const fixFoe = (f: Partial<Foe>, uid: string): Foe => {
+  const d = defaultEnemy();
+  return { ...d, ...f, uid: f.uid ?? uid, resist: { ...d.resist, ...f.resist }, boost: { ...d.boost, ...f.boost } };
+};
+
 function load(): AppState {
+  const first = newFoe();
   const base: AppState = {
-    player: defaultPlayer(), enemy: defaultEnemy(), settings: defaultSettings(), battle: emptyBattle(), history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [],
+    player: defaultPlayer(), foes: [first], aoeSkip: [], settings: defaultSettings(), battle: { ...emptyBattle(), focus: first.uid },
+    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [],
   };
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return base;
     const saved = JSON.parse(raw);
-    return {
+    // Older saves had one enemy in saved.enemy.
+    const foes: Foe[] = Array.isArray(saved.foes) && saved.foes.length
+      ? saved.foes.map((f: Partial<Foe>, i: number) => fixFoe(f, `foe-${i + 1}`))
+      : [fixFoe(saved.enemy ?? {}, 'foe-1')];
+    const { enemy: _old, ...rest } = saved;
+    void _old;
+    return normalize({
       ...base,
-      ...saved,
+      ...rest,
+      foes,
+      aoeSkip: saved.aoeSkip ?? [],
       player: { ...base.player, ...saved.player, schools: { ...base.player.schools, ...saved.player?.schools } },
-      enemy: { ...base.enemy, ...saved.enemy, resist: { ...base.enemy.resist, ...saved.enemy?.resist }, boost: { ...base.enemy.boost, ...saved.enemy?.boost } },
       settings: migrateSettings({ ...base.settings, ...saved.settings }, saved.version ?? 1),
-      battle: { ...base.battle, ...saved.battle },
+      battle: { ...emptyBattle(), ...saved.battle },
       history: [],
-    };
+    });
   } catch {
     return base;
   }
+}
+
+/** The enemy being edited in the Target panel and hit by single-target spells. */
+export function focusedFoe(s: Pick<AppState, 'foes' | 'battle'>): Foe {
+  return s.foes.find((f) => f.uid === s.battle.focus) ?? s.foes[0];
+}
+
+/** Keep the enemy list and the battle's focus in step (after undo, removals, new fights). */
+function normalize(s: AppState): AppState {
+  const foes = s.foes.length ? s.foes : [newFoe()];
+  let battle = s.battle;
+  if (!battle.focus || !foes.some((f) => f.uid === battle.focus)) {
+    // The bubble on screen belongs to the first enemy when a fight starts; otherwise bring that enemy's forward.
+    battle = battle.focus ? refocus({ ...battle, focus: undefined }, foes[0].uid) : { ...battle, focus: foes[0].uid };
+  }
+  // Older saves only kept fight totals: they all belong to the one enemy there was.
+  if (!battle.foeDamage) battle = { ...battle, foeDamage: { [battle.focus!]: damageOn(battle, battle.focus!) } };
+  return foes === s.foes && battle === s.battle ? s : { ...s, foes, battle };
 }
 
 function migrateSettings(s: Settings, from: number): Settings {
@@ -93,7 +140,7 @@ function migrateSettings(s: Settings, from: number): Settings {
   return s;
 }
 
-export const ctxOf = (s: AppState): Ctx => ({ player: s.player, enemy: s.enemy, settings: s.settings });
+export const ctxOf = (s: AppState): Ctx => ({ player: s.player, enemy: focusedFoe(s), settings: s.settings, foes: s.foes });
 
 /** Which list a buff belongs in. */
 export function slotOf(b: Pick<BuffInstance, 'layer' | 'stat' | 'onEnemy'>): 'you' | 'enemy' | 'aura' | 'enemyAura' | 'global' {
@@ -127,16 +174,51 @@ export function applyPreset(b: BattleState, p: BuffPreset, replace: boolean): Ba
 }
 
 function reducer(s: AppState, a: Action): AppState {
+  return normalize(reduce(s, a));
+}
+
+function reduce(s: AppState, a: Action): AppState {
   const b = s.battle;
   switch (a.type) {
     case 'player': return { ...s, player: a.player };
-    case 'enemy': return { ...s, enemy: a.enemy };
+    case 'enemy': {
+      const f = focusedFoe(s);
+      return { ...s, foes: s.foes.map((x) => (x.uid === f.uid ? { ...a.enemy, uid: f.uid } : x)) };
+    }
+    case 'addFoe': {
+      const f = focusedFoe(s);
+      const name = (base: string) => {
+        let n = 2;
+        while (s.foes.some((x) => x.name === `${base} ${n}`)) n++;
+        return `${base} ${n}`;
+      };
+      const foe: Foe = a.copy ? { ...f, uid: newFoe().uid, name: name(f.name.replace(/ \d+$/, '')) } : newFoe(name('Enemy'));
+      return { ...s, foes: [...s.foes, foe], battle: refocus(b, foe.uid) };
+    }
+    case 'removeFoe': {
+      if (s.foes.length <= 1) return reduce(s, { type: 'clearFoes' });
+      const foes = s.foes.filter((f) => f.uid !== a.uid);
+      let battle = removeFoeFromBattle(b, a.uid);
+      if (!battle.focus) battle = refocus(battle, foes[0].uid);
+      return { ...s, foes, battle, aoeSkip: s.aoeSkip.filter((u) => u !== a.uid) };
+    }
+    case 'clearFoes': {
+      const foe = newFoe();
+      const effects = b.effects.filter((e) => effectSide(e) !== 'enemy');
+      return { ...s, foes: [foe], aoeSkip: [], battle: { ...b, effects, enemy: [], enemyAura: null, foes: {}, foeDamage: {}, focus: foe.uid } };
+    }
+    case 'focusFoe': return { ...s, battle: refocus(b, a.uid) };
+    case 'toggleAoeSkip': return { ...s, aoeSkip: s.aoeSkip.includes(a.uid) ? s.aoeSkip.filter((u) => u !== a.uid) : [...s.aoeSkip, a.uid] };
     case 'settings': return { ...s, settings: a.settings };
     case 'draft': return { ...s, draft: a.draft };
     case 'battle': return a.snapshot === false ? { ...s, battle: a.battle } : withSnapshot(s, a.battle);
     case 'addEffect': return withSnapshot(s, addManualEffect(b, a.effect));
     case 'removeEffect': return withSnapshot(s, removeEffect(b, a.uid));
-    case 'reconcile': return withSnapshot(s, applyReconcile(b, a.castId, a.mods, ctxOf(s)));
+    case 'reconcile': {
+      const rec = b.casts.find((c) => c.id === a.castId);
+      const enemy = s.foes.find((f) => f.uid === rec?.foe) ?? focusedFoe(s);
+      return withSnapshot(s, applyReconcile(b, a.castId, a.mods, { ...ctxOf(s), enemy }));
+    }
     case 'addBuff': {
       // An aura goes on whichever side was picked; otherwise its own default side.
       const slot = a.buff.layer === 'aura' && a.side ? (a.side === 'enemy' ? 'enemyAura' : 'aura')
@@ -172,8 +254,8 @@ function reducer(s: AppState, a: Action): AppState {
       if (!s.history.length) return s;
       return { ...s, battle: s.history[s.history.length - 1], history: s.history.slice(0, -1) };
     }
-    case 'resetBattle': return withSnapshot(s, emptyBattle());
-    case 'clearBuffs': return withSnapshot(s, { ...b, you: [], enemy: [], aura: null, enemyAura: null, global: null });
+    case 'resetBattle': return withSnapshot(s, { ...emptyBattle(), focus: b.focus });
+    case 'clearBuffs': return withSnapshot(s, { ...b, you: [], enemy: [], aura: null, enemyAura: null, global: null, foes: {} });
     case 'saveSpell': return { ...s, customSpells: [...s.customSpells.filter((x) => x.id !== a.spell.id), a.spell] };
     case 'deleteSpell': return { ...s, customSpells: s.customSpells.filter((x) => x.id !== a.id) };
     case 'saveEnemy': return { ...s, savedEnemies: [...s.savedEnemies.filter((x) => x.id !== a.enemy.id), a.enemy].sort((x, y) => x.name.localeCompare(y.name)) };

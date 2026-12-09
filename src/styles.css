@@ -282,3 +282,30 @@ tr.removing td { opacity: .6; }
 .hint.ok { color: #8fd18f; }
 .hint.warn { color: #e6b35c; }
 .import-note { display: flex; align-items: center; gap: 6px; }
+.all-toggle { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 3px; }
+
+/* Several enemies */
+.foe-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.foe-tab { display: inline-flex; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.foe-tab button { border: 0; border-radius: 0; background: var(--panel-2); padding: 2px 10px; font-size: 12px; }
+.foe-tab.on { border-color: var(--gold); }
+.foe-tab.on button { background: rgba(232,196,106,.15); color: var(--gold); }
+.foe-tab .foe-del { padding: 2px 7px; color: var(--muted); border-left: 1px solid var(--line); }
+.foe-tab .foe-del:hover { color: #e66; }
+.foe-hp { margin-left: 4px; font-size: 11px; color: #e58585; }
+.foe-hp.dead { color: var(--muted); text-decoration: line-through; }
+.foe-actions { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.add-foe { border-color: var(--gold); color: var(--gold); font-weight: 600; }
+.bubble h3 + .foe-tabs { margin-top: 0; }
+.hp-bars { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 200px; }
+.hp-bars .hp { padding: 0; text-align: left; cursor: pointer; display: block; }
+.hp-bars.several .hp { min-width: 150px; }
+.hp-bars .hp.on { border-color: var(--gold); }
+.target-picker { display: grid; gap: 6px; margin: 4px 0 10px; padding: 8px; border: 1px dashed var(--line); border-radius: 8px; }
+.target-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.target-row .t-label { color: var(--muted); font-size: 12px; min-width: 90px; }
+.chip.target { font-size: 12px; padding: 2px 10px; }
+.chip.target:disabled { opacity: 1; cursor: default; }
+.target-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+.target-table th, .target-table td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+.target-table th:first-child, .target-table td:first-child { text-align: left; }

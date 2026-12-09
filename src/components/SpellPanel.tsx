@@ -33,6 +33,8 @@ export function draftFromSpell(sp: SpellDef): SpellDraft {
     hits: sp.hits.map((h) => ({ ...h, base: Math.round((h.min + h.max) / 2) })),
     dotTotal: sp.dot?.total ?? 0,
     dotRounds: sp.dot?.rounds ?? 3,
+    dotAll: sp.dot?.all,
+    aoe: sp.aoe,
     heal: sp.heal ? Math.round((sp.heal.min + sp.heal.max) / 2) : 0,
     hotTotal: sp.hot?.total ?? 0,
     hotRounds: sp.hot?.rounds ?? 3,
@@ -44,11 +46,12 @@ export function draftFromSpell(sp: SpellDef): SpellDraft {
 export function draftToSpell(d: SpellDraft, id: string): SpellDef {
   return {
     id, name: d.name, variant: d.variant || undefined, gambit: d.gambit, school: d.school, pips: d.isX ? 'X' : d.pips, kind: d.hits.length || d.dotTotal ? 'damage' : 'heal',
-    hits: d.hits.map(({ school, base }) => ({ school, min: base, max: base })),
-    dot: d.dotTotal ? { total: d.dotTotal, rounds: d.dotRounds } : undefined,
+    hits: d.hits.map(({ school, base, all }) => ({ school, min: base, max: base, ...(all && !d.aoe ? { all: true } : {}) })),
+    dot: d.dotTotal ? { total: d.dotTotal, rounds: d.dotRounds, ...(d.dotAll && !d.aoe ? { all: true } : {}) } : undefined,
     heal: d.heal ? { min: d.heal, max: d.heal } : undefined,
     hot: d.hotTotal ? { total: d.hotTotal, rounds: d.hotRounds } : undefined,
     drainPct: d.drainPct || undefined,
+    aoe: d.aoe || undefined,
     custom: true,
   };
 }
@@ -58,8 +61,9 @@ export function draftToInput(d: SpellDraft): CastInput {
   return {
     name: d.name,
     school: d.school,
-    hits: d.hits.map((h) => ({ school: h.school, base: h.base * m })),
-    dot: d.dotTotal ? { total: d.dotTotal * m, rounds: d.dotRounds } : undefined,
+    hits: d.hits.map((h) => ({ school: h.school, base: h.base * m, ...(h.all && !d.aoe ? { all: true } : {}) })),
+    dot: d.dotTotal ? { total: d.dotTotal * m, rounds: d.dotRounds, ...(d.dotAll && !d.aoe ? { all: true } : {}) } : undefined,
+    aoe: d.aoe || undefined,
     heal: d.heal ? d.heal * m : undefined,
     hot: d.hotTotal ? { total: d.hotTotal * m, rounds: d.hotRounds } : undefined,
     drainPct: d.drainPct || undefined,
@@ -77,7 +81,7 @@ function SpellOption({ sp }: { sp: SpellDef }) {
       <span className="opt-name">{sp.name}{sp.variant && <span className="variant"> · {sp.variant}</span>}</span>
       {sp.gambit && <span className="badge badge-gambit" title={describeGambit(sp.gambit)}>gambit</span>}
       <span className="pips"><Icon name="pip" size={12} /> {sp.pips}</span>
-      <span className="opt-meta">{parts.join(' · ')}{sp.pips === 'X' ? ' per pip' : ''}{sp.aoe ? ' · AoE' : ''}{sp.level ? ` · lvl ${sp.level}` : ''}{sp.noPvp ? ' · PvE' : ''}</span>
+      <span className="opt-meta">{parts.join(' · ')}{sp.pips === 'X' ? ' per pip' : ''}{sp.aoe ? ' · AoE' : sp.hits.some((h) => h.all) || sp.dot?.all ? ' · part AoE' : ''}{sp.level ? ` · lvl ${sp.level}` : ''}{sp.noPvp ? ' · PvE' : ''}</span>
     </span>
   );
 }
@@ -86,6 +90,8 @@ export function SpellPanel() {
   const { state, dispatch } = useStore();
   const d = state.draft;
   const set = (patch: Partial<SpellDraft>) => d && dispatch({ type: 'draft', draft: { ...d, ...patch } });
+  // Per-part "all enemies" switches only make sense for single-target spells with more than one part.
+  const mixedParts = !!d && !d.aoe && d.hits.length + (d.dotTotal > 0 ? 1 : 0) > 1;
 
   const options: Option<SpellDef>[] = useMemo(() => {
     const all = [...state.customSpells.map((s) => ({ ...s, custom: true })), ...SPELLS];
@@ -127,11 +133,19 @@ export function SpellPanel() {
             <label className="field inline" title="Spellement path or variant, e.g. 'Bottom path'. Saved spells keep it."><span>Path / variant</span><input value={d.variant ?? ''} placeholder="e.g. Bottom path" style={{ width: 120 }} onChange={(e) => set({ variant: e.target.value })} /></label>
             <label className="field inline"><span>School</span><SchoolSelect value={d.school} onChange={(school) => set({ school, hits: d.hits.length === 1 ? [{ ...d.hits[0], school }] : d.hits })} /></label>
             <label className="field inline"><span>Pips</span><Num value={d.pips} min={0} width={50} onChange={(pips) => set({ pips })} /></label>
+            <label className="field inline" title="Who the spell hits. Pick which enemies on the Result.">
+              <span>Hits</span>
+              <select value={d.aoe ? 'all' : 'one'} onChange={(e) => set({ aoe: e.target.value === 'all' })}>
+                <option value="one">One enemy</option>
+                <option value="all">All enemies (AoE)</option>
+              </select>
+            </label>
             <label className="field inline" title="X-pip spells: the numbers below are per pip and get multiplied by the pips spent">
               <input type="checkbox" checked={d.isX} onChange={(e) => set({ isX: e.target.checked })} /> <span>X-pip (per pip)</span>
             </label>
           </div>
           {original?.note && <p className="hint">ℹ {original.note}</p>}
+          {!d.aoe && (d.hits.some((h) => h.all) || (d.dotAll && d.dotTotal > 0)) && <p className="hint">Parts marked <b>all enemies</b> land on everyone; the rest only on the target you pick.</p>}
 
           <div className="parts">
             {d.hits.map((h, i) => (
@@ -147,6 +161,11 @@ export function SpellPanel() {
                     })}
                   </span>
                 )}
+                {mixedParts && (
+                  <label className="all-toggle" title="This part lands on every enemy, the rest only on your target (e.g. Sun Serpent's 330 to all)">
+                    <input type="checkbox" checked={!!h.all} onChange={(e) => set({ hits: d.hits.map((x, j) => (j === i ? { ...x, all: e.target.checked } : x)) })} /> all enemies
+                  </label>
+                )}
                 <button className="mini danger" onClick={() => set({ hits: d.hits.filter((_, j) => j !== i) })} title="Remove hit">✕</button>
               </div>
             ))}
@@ -156,6 +175,11 @@ export function SpellPanel() {
               <span className="part-label"><Icon name="dot" size={18} /> Damage over time</span>
               <Num value={d.dotTotal} width={80} onChange={(dotTotal) => set({ dotTotal })} /> over
               <Num value={d.dotRounds} min={1} width={44} onChange={(dotRounds) => set({ dotRounds })} /> rounds
+              {mixedParts && d.hits.length > 0 && d.dotTotal > 0 && (
+                <label className="all-toggle" title="The DoT lands on every enemy, the hit only on your target (e.g. Avenging Fossil)">
+                  <input type="checkbox" checked={!!d.dotAll} onChange={(e) => set({ dotAll: e.target.checked })} /> all enemies
+                </label>
+              )}
             </div>
             <div className="part">
               <span className="part-label"><Icon name="heal" size={18} /> Heal</span>

@@ -20,7 +20,9 @@ function Editor({ rec, onDone }: { rec: CastRecord; onDone: () => void }) {
   const [actualHeal, setActualHeal] = useState<number | null>(null);
 
   const mods: ReconcileMods = { removeUids, addYou, addEnemy, crit, actualDamage, actualHeal };
-  const preview = useMemo(() => previewReconcile(rec, mods, ctxOf(state)), [rec, removeUids, addYou, addEnemy, crit, actualDamage, actualHeal, state.player, state.enemy, state.settings]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Work it out against the enemy that cast hit.
+  const ctx = { ...ctxOf(state), enemy: state.foes.find((f) => f.uid === rec.foe) ?? ctxOf(state).enemy };
+  const preview = useMemo(() => previewReconcile(rec, mods, ctx), [rec, removeUids, addYou, addEnemy, crit, actualDamage, actualHeal, state.player, state.foes, state.settings]); // eslint-disable-line react-hooks/exhaustive-deps
   const delta = preview.damage - rec.damage;
   const hasHeal = rec.heal > 0 || preview.heal > 0;
 
