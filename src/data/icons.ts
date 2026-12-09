@@ -20,6 +20,7 @@ export const LOCAL_ICONS = new Set<IconKey>([
   'fire', 'ice', 'storm', 'myth', 'life', 'death', 'balance', 'shadow',
   'star', 'sun', 'moon', 'global',
   'damage', 'pierce', 'aura', 'health', 'resist', 'flat', 'flat-resist', 'critical', 'block',
+  'incoming', 'outgoing',
 ]);
 
 /**

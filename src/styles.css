@@ -248,3 +248,6 @@ tr.removing td { opacity: .6; }
 .stats-table .universal { background: rgba(232,196,106,.06); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
 .stats-table th.universal { color: var(--gold); font-size: 11px; }
 .tag { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Two icons read as one stat, e.g. health + arrow for incoming/outgoing healing. */
+.icon-pair { display: inline-flex; align-items: center; gap: 1px; vertical-align: middle; }

@@ -72,8 +72,8 @@ export function PlayerStatsPanel() {
       <section className="card">
         <h2>Healing & health</h2>
         <div className="grid-fields">
-          <label className="field"><span><Icon name="outgoing" size={16} /> Outgoing healing</span><Num value={p.outgoingHeal} onChange={(v) => dispatch({ type: 'player', player: { ...p, outgoingHeal: v } })} suffix="%" /></label>
-          <label className="field"><span><Icon name="incoming" size={16} /> Incoming healing</span><Num value={p.incomingHeal} onChange={(v) => dispatch({ type: 'player', player: { ...p, incomingHeal: v } })} suffix="%" /></label>
+          <label className="field"><span><span className="icon-pair"><Icon name="health" size={16} /><Icon name="outgoing" size={16} /></span> Outgoing healing</span><Num value={p.outgoingHeal} onChange={(v) => dispatch({ type: 'player', player: { ...p, outgoingHeal: v } })} suffix="%" /></label>
+          <label className="field"><span><span className="icon-pair"><Icon name="health" size={16} /><Icon name="incoming" size={16} /></span> Incoming healing</span><Num value={p.incomingHeal} onChange={(v) => dispatch({ type: 'player', player: { ...p, incomingHeal: v } })} suffix="%" /></label>
           <label className="field"><span><Icon name="health" size={16} /> Max health</span><Num value={p.maxHealth} onChange={(v) => dispatch({ type: 'player', player: { ...p, maxHealth: v } })} width={90} /></label>
         </div>
         <p className="hint">Heals in the calculator target yourself: your outgoing and incoming healing both apply, along with heal wards on your bubble (for example Infection).</p>
