@@ -67,3 +67,15 @@ describe('Star auras', () => {
     expect(s.enemyAura).toBeNull();
   });
 });
+
+describe('auras on the enemy', () => {
+  it('only "damage taken" and block auras change your hit; its own buffs do not', () => {
+    const c = ctx();
+    const onEnemy = (id: string) => ({ ...emptyBattle(), enemyAura: { ...aura(c, id), onEnemy: true } });
+    const dmg = (id: string) => resolveCast(onEnemy(id), hit('storm', 1000), c, false).instantDamage;
+    for (const id of ['amplify', 'magnify', 'frenzy', 'galvanic-field', 'cosmic-charge', 'vengeance', 'mend', 'starfall', 'pathogen']) expect(dmg(id)).toBe(1000);
+    expect(dmg('attenuate')).toBe(1200);
+    expect(dmg('fortify')).toBe(850);
+    expect(dmg('stabilize')).toBe(750);
+  });
+});

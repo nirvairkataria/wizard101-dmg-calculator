@@ -14,6 +14,9 @@ export type BuffStatus = 'used' | 'dup' | 'active' | 'gambit' | 'idle';
 
 const GROUP_ORDER: BuffDef['category'][] = ['blade', 'trap', 'shield', 'weakness', 'global', 'aura', 'absorb', 'heal-boost', 'heal-debuff'];
 
+/** On the enemy, only "damage it takes" and block-chance auras change your hit. */
+export const countsOnEnemy = (d: Pick<BuffDef, 'stat'>) => d.stat === 'incoming' || d.stat === 'block';
+
 /** What a buff's number changes, in a few words ('' for plain damage). */
 export function statLabel(b: Pick<BuffDef, 'stat' | 'onEnemy' | 'layer'>): string {
   const enemy = b.layer === 'aura' && b.onEnemy;
@@ -32,38 +35,43 @@ const valueLabel = (d: Pick<BuffDef, 'stat' | 'flat' | 'value'>) => (d.stat === 
 
 function BuffOptionRow({ def }: { def: BuffDef }) {
   const what = statLabel(def);
+  const tagged = def.layer === 'aura' && BUFF_BY_ID[def.id]?.onEnemy;
   return (
     <span className="opt-row" title={def.note}>
       <Icon name={def.category} size={20} color={CAST_SCHOOL_COLOR[def.castSchool]} />
-      <span className="opt-name">{def.name}{def.layer === 'aura' && def.onEnemy && <span className="tag">on enemy</span>}</span>
+      <span className="opt-name">{def.name}{tagged && <span className="tag">on enemy</span>}</span>
       <span className="opt-meta">{valueLabel(def)} · {affectsLabel(def.affects)}{what ? ` · ${what}` : ''}</span>
     </span>
   );
 }
 
 /** Searchable buff library; calls onPick with the chosen definition. */
-export function BuffPicker({ onPick, placeholder, filter, custom }: {
+export function BuffPicker({ onPick, placeholder, filter, custom, forEnemy }: {
   onPick: (d: BuffDef) => void;
   placeholder?: string;
   /** Only offer these buffs (keep the function stable, e.g. defined outside the component). */
   filter?: (d: BuffDef) => boolean;
   /** What a typed name can be added as (defaults to every buff type, best guess first). */
   custom?: (name: string) => BuffDef[];
+  /** Picking for the enemy's aura slot: label and group each aura by whether it changes your hit. */
+  forEnemy?: boolean;
 }) {
   const options: Option<BuffDef>[] = useMemo(
     () =>
       BUFFS.filter((d) => !filter || filter(d))
-        // Group by type; within auras, the ones that go on the enemy come first.
-        .sort((a, b) => GROUP_ORDER.indexOf(a.category) - GROUP_ORDER.indexOf(b.category) || (filter ? Number(!!b.onEnemy) - Number(!!a.onEnemy) : 0))
+        .map((d) => (forEnemy ? { ...d, onEnemy: true } : d))
+        .sort((a, b) => GROUP_ORDER.indexOf(a.category) - GROUP_ORDER.indexOf(b.category)
+          // For the enemy: auras that change your hit first, then cards meant for the enemy.
+          || (forEnemy ? Number(!countsOnEnemy(a)) - Number(!countsOnEnemy(b)) || Number(!!BUFF_BY_ID[b.id]?.onEnemy) - Number(!!BUFF_BY_ID[a.id]?.onEnemy) : 0))
         .map((d) => ({
           key: d.id,
           label: d.name,
-          group: CATEGORY_LABEL[d.category] + 's',
+          group: forEnemy ? (countsOnEnemy(d) ? 'Changes your damage' : 'Doesn\u2019t change your damage') : CATEGORY_LABEL[d.category] + 's',
           search: `${d.aliases?.join(' ') ?? ''} ${d.castSchool} ${d.category} ${affectsLabel(d.affects)} ${d.stat} ${d.layer === 'aura' ? (d.castSchool === 'astral' ? 'star astral ' : '') + (d.onEnemy ? 'enemy debuff' : '') : ''} ${d.note ?? ''}`,
           value: d,
           render: <BuffOptionRow def={d} />,
         })),
-    [filter],
+    [filter, forEnemy],
   );
   // Anything typed can also be added under its own name, prefilled as each buff type.
   const extraOptions = useCallback(
@@ -230,10 +238,11 @@ export function EnemyAuraSlot({ active }: { active: boolean }) {
   const a = state.battle.enemyAura;
   return (
     <div className="enemy-aura">
-      <h3><Icon name="aura" size={18} /> Aura on the enemy <span className="hint">— Attenuate and other auras cast on it, or its own (e.g. Conviction); one at a time</span></h3>
+      <h3><Icon name="aura" size={18} /> Aura on the enemy <span className="hint">— one at a time. Only “damage it takes” auras (Attenuate, or its own Fortify) and Conviction change your hit</span></h3>
       {a && <ol className="buff-list"><BuffRow buff={a} index={0} status={active ? 'active' : 'idle'} showOrder={false} /></ol>}
       <BuffPicker
         filter={isAura}
+        forEnemy
         custom={customEnemyAura}
         placeholder={a ? 'Replace it with another aura…' : 'Add an aura on the enemy… (e.g. attenuate, conviction), or type any name'}
         onPick={(def) => dispatch({ type: 'addBuff', buff: makeBuff(def, 'deck', state.settings), side: 'enemy' })}
