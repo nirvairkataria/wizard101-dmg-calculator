@@ -67,3 +67,83 @@ describe('Wizard101 Central paste', () => {
     expect(e.boost.fire).toBe(10);
   });
 });
+
+const TITAN = `Titan's Trident (Standard)
+[Titan's Trident (Standard) Creature Image](https://wiki.wizard101central.com/wiki/File:%28Creature%29_Titan%27s_Trident.png)
+[View Drops ⧨](https://wiki.wizard101central.com/wiki/Creature:Titan%27s_Trident_%28Standard%29#drop-infobox)
+Rank	18 Boss
+Health	25,000
+Classification	[Titan](https://wiki.wizard101central.com/wiki/Category:Titan) / [Triton](https://wiki.wizard101central.com/wiki/Category:Triton) / [Elemental](https://wiki.wizard101central.com/wiki/Category:Elemental)
+School	[Shadow](https://wiki.wizard101central.com/wiki/Category:Shadow_School_Creatures) [Storm](https://wiki.wizard101central.com/wiki/Category:Storm_School_Creatures)
+Cheats	Yes
+Battle Statistics
+Shadow Pips	5 [Shadow Pip](https://wiki.wizard101central.com/wiki/Category:Shadow_Spells) max
+Starting Pips	5 Pip / Power Pip
+Outgoing Pierce	20% Armor Piercing
+Outgoing Boost	120% Damage
+Incoming Boost	5% to MythLife
+Incoming Resist	20% to DeathBalanceResistance
+25% to FireIceResistance
+50% to ShadowResistance
+70% to StormResistance
+Stunable	No
+Beguilable	No
+`;
+
+const NAHN = `Nahn Sapwe (Standard)
+[Nahn Sapwe (Standard) Creature Image](https://wiki.wizard101central.com/wiki/index.php?title=Special:Upload&wpDestFile=%28Creature%29_Nahn_Sapwe_%28Standard%29.png)
+Rank	50 Boss
+Health	121,250
+Classification	[Triton](https://wiki.wizard101central.com/wiki/Category:Triton)
+School	[Storm](https://wiki.wizard101central.com/wiki/Category:Storm_School_Creatures)
+Battle Statistics
+Shadow Pips	2 [Shadow Pip](https://wiki.wizard101central.com/wiki/Category:Shadow_Spells) max
+Starting Pips	6 Pip / Power Pip
+School Pips	[Storm School Pip](https://wiki.wizard101central.com/wiki/Category:School_Pip_Spells)
+Critical Rating	939 AnyCritical
+Critical Block Rating	414 AnyCritical Block
+Outgoing Pierce	46% Armor Piercing
+Outgoing Boost	222% Damage
+Incoming Boost	None
+Incoming Resist	7% to MythResistance
+74% to FireIceLifeDeathBalanceSunMoonStarShadowResistance
+104% to StormResistance
+Outgoing Healing	16% OutgoingHealing
+Stunable	No
+Beguilable	No
+`;
+
+const plain = (s: string) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\t/g, '\n');
+
+describe('more Wizard101 Central pages', () => {
+  for (const [label, conv] of [['as pasted', (s: string) => s], ['plain, one value per line', plain]] as const) {
+    it(`Titan's Trident (${label}): resist over several lines, Shadow skipped`, () => {
+      const r = parseCentral(conv(TITAN))!;
+      const e = r.enemy;
+      expect(e.name).toBe("Titan's Trident (Standard)");
+      expect(e.maxHealth).toBe(25000);
+      expect(e.blockRating).toBe(0);
+      expect(e.resist).toEqual({ fire: 25, ice: 25, storm: 70, myth: 0, life: 0, death: 20, balance: 20 });
+      expect(e.boost).toEqual({ fire: 0, ice: 0, storm: 0, myth: 5, life: 5, death: 0, balance: 0 });
+      expect(r.skipped.join(' ')).toMatch(/Shadow/);
+      expect(e.notes).toContain('Outgoing Pierce 20%');
+      expect(e.notes).toContain('Outgoing Boost 120%');
+      expect(e.notes).toContain('Shadow pips: 5');
+      expect(e.notes).toContain('Shadow Storm');
+    });
+
+    it(`Nahn Sapwe (${label}): "None", Sun/Moon/Star ignored, 104% resist`, () => {
+      const r = parseCentral(conv(NAHN))!;
+      const e = r.enemy;
+      expect(e.name).toBe('Nahn Sapwe (Standard)');
+      expect(e.maxHealth).toBe(121250);
+      expect(e.blockRating).toBe(414);
+      expect(e.resist).toEqual({ fire: 74, ice: 74, storm: 104, myth: 7, life: 74, death: 74, balance: 74 });
+      expect(Object.values(e.boost).every((v) => v === 0)).toBe(true);
+      expect(e.universalBoost).toBe(0);
+      expect(e.notes).toContain('Crit rating 939');
+      expect(e.notes).toContain('Outgoing Healing 16%');
+      expect(e.notes).toContain('School pips: Storm');
+    });
+  }
+});

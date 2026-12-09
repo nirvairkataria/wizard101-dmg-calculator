@@ -18,9 +18,10 @@ import { SCHOOLS, type EnemyStats, type School } from '../engine/types';
  */
 
 const KEYS = [
-  'Rank', 'Health', 'Classification', 'School', 'Cheats', 'Starting Pips',
+  'Rank', 'Health', 'Classification', 'School', 'Cheats', 'Starting Pips', 'Shadow Pips', 'School Pips',
   'Critical Block Rating', 'Critical Rating', 'Incoming Boost', 'Incoming Resist',
   'Outgoing Boost', 'Outgoing Resist', 'Outgoing Pierce', 'Outgoing Damage', 'Outgoing Accuracy',
+  'Outgoing Healing', 'Incoming Healing',
   'Stunable', 'Beguilable', 'Minion', 'Minions',
 ].sort((a, b) => b.length - a.length);
 const SECTIONS = ['Battle Statistics', 'Allies', 'Location', 'Locations', 'Drops', 'Spells', 'Description', 'Documentation'];
@@ -79,10 +80,11 @@ export function parseCentral(text: string): CentralParse | null {
   let section = '';
   const location: string[] = [];
   const allies: string[] = [];
+  let lastKey = '';
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const sec = SECTIONS.find((s) => line.toLowerCase() === s.toLowerCase());
-    if (sec) { section = sec.toLowerCase(); continue; }
+    if (sec) { section = sec.toLowerCase(); lastKey = ''; continue; }
     const key = KEYS.find((k) => line.toLowerCase() === k.toLowerCase() || new RegExp(`^${k}(\\t|:|\\s)`, 'i').test(line));
     if (key) {
       let value = line.slice(key.length).replace(/^[\t :]+/, '').trim();
@@ -90,8 +92,16 @@ export function parseCentral(text: string): CentralParse | null {
       if (!value && i + 1 < lines.length && !KEYS.some((k) => lines[i + 1].toLowerCase().startsWith(k.toLowerCase()))) value = lines[++i].trim();
       if (/^minions?$/i.test(key)) allies.push(value);
       else fields.set(key.toLowerCase(), [...(fields.get(key.toLowerCase()) ?? []), value]);
+      lastKey = key.toLowerCase();
       continue;
     }
+    // A row with several values puts each one on its own line ("Incoming Resist  20% to Death…",
+    // then "25% to FireIce…" on the next line).
+    if (lastKey && /^-?\d+(\.\d+)?\s*%/.test(line)) {
+      fields.set(lastKey, [...(fields.get(lastKey) ?? []), line]);
+      continue;
+    }
+    lastKey = '';
     if (section.startsWith('location')) { location.push(line.split('\t').map((x) => x.trim()).filter(Boolean).join(' › ')); continue; }
     if (section === 'allies') { allies.push(line.replace(/\t+/g, ' ')); continue; }
     if (section === 'drops' || section === 'spells' || section === 'description' || section === 'documentation') continue;
@@ -104,7 +114,7 @@ export function parseCentral(text: string): CentralParse | null {
 
   const enemy: EnemyStats = { ...defaultEnemy(), name: name || 'Enemy' };
   const filled: string[] = [];
-  const skipped: string[] = [];
+  const skippedSet = new Set<string>();
 
   const hv = get('Health');
   const health = hv ? num(hv) : null;
@@ -124,7 +134,7 @@ export function parseCentral(text: string): CentralParse | null {
         }
         filled.push(`${pct}% ${target} to ${schoolList(schools)}`);
       }
-      if (/shadow/i.test(v)) skipped.push(`${key} to Shadow`);
+      if (/shadow/i.test(v)) skippedSet.add(`${key.toLowerCase()} to Shadow`);
     }
   };
   apply('Incoming Resist', 'resist');
@@ -138,11 +148,17 @@ export function parseCentral(text: string): CentralParse | null {
   // Icons come through as words ("47 AnyCritical"); keep just the numbers and any school named.
   const cr = get('Critical Rating');
   if (cr) notes.push(`Crit rating ${cr.replace(/\s*(any)?\s*critical\b/gi, ' ').replace(/\s+/g, ' ').trim()}`);
-  for (const k of ['Outgoing Boost', 'Outgoing Pierce', 'Outgoing Damage', 'Outgoing Resist', 'Outgoing Accuracy']) {
-    const v = get(k);
-    if (v) { notes.push(`${k} ${v}`); skipped.push(k); }
+  // Icon words after the numbers ("20% Armor Piercing", "120% Damage", "16% OutgoingHealing").
+  const clean = (v: string) => v.replace(/\b(armor piercing|damage|outgoing ?healing|incoming ?healing|accuracy|resistance)\b/gi, '').replace(/\s+/g, ' ').trim();
+  for (const k of ['Outgoing Boost', 'Outgoing Pierce', 'Outgoing Damage', 'Outgoing Resist', 'Outgoing Accuracy', 'Outgoing Healing', 'Incoming Healing']) {
+    const v = all(k).map(clean).filter((x) => x && !/^none$/i.test(x)).join(', ');
+    if (v) { notes.push(`${k} ${v}`); skippedSet.add(k.toLowerCase()); }
   }
   add('Pips:', 'Starting Pips');
+  const sp = get('Shadow Pips');
+  if (sp && num(sp) !== null) notes.push(`Shadow pips: ${num(sp)}`);
+  const school = get('School Pips');
+  if (school) notes.push(`School pips: ${school.replace(/\s*school pips?\b/gi, '').trim()}`);
   add('Cheats:', 'Cheats');
   add('Stunable:', 'Stunable');
   add('Beguilable:', 'Beguilable');
@@ -150,7 +166,7 @@ export function parseCentral(text: string): CentralParse | null {
   if (location.length) notes.push(`Location: ${location.join('; ')}`);
   notes.push('From Wizard101 Central');
   enemy.notes = notes.join(' · ');
-  if (get('Critical Rating')) skipped.push('its critical rating');
+  if (get('Critical Rating')) skippedSet.add('its critical rating');
 
-  return { enemy, filled, skipped };
+  return { enemy, filled, skipped: [...skippedSet] };
 }
