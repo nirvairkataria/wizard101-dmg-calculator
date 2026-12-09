@@ -1,0 +1,96 @@
+# How the calculator models Wizard101 combat
+
+This file explains every rule the engine (`src/engine/calc.ts`) uses, how sure we are of it, and
+which setting changes it. Wizard101 has no official formula document. These rules come from
+community testing (mostly the official Wizard101 forums), so treat anything marked
+*unverified* as a best guess and correct it if your in-game testing disagrees.
+
+## Damage pipeline (one hit)
+
+| Step | What happens | Confidence |
+|---|---|---|
+| 1. Base | Spell base damage (min/avg/max, editable) + enchantment flat bonus + your flat damage stat | High |
+| 2. Charms on you | Blades (+%) and weaknesses (−%) that affect the hit's school, multiplied one at a time | High |
+| 3. Aura | Your aura, if it affects the school | High |
+| 4. Global | The battlefield bubble, if it affects the school | High |
+| 5. Damage stat | Your damage % for that school | High |
+| 6. Critical | × crit multiplier (2× in PvE) if the hit crits | Medium: placement only affects rounding |
+| 7. Wards on target | Traps (+%) and shields (−%). **Pierce is used up shield by shield** | Medium |
+| 8. Resist | Target resist minus *leftover* pierce (never below 0) | Medium-high |
+| 9. Boost | Target boost / weakness to the school (pierce doesn't apply) | High |
+| 10. Absorbs | Flat absorbs soak damage, then are removed | Medium |
+
+Every step multiplies, so the order mostly changes only rounding. Two places where order does matter:
+
+* **Pierce.** It goes into shields first, one shield at a time in ward read order. Whatever is left reduces
+  resist. Example: 30% pierce against Tower Shield (−50%) and 40% resist gives a −20% shield and 40% resist.
+* **Rounding.** By default the engine rounds down after every multiplier, which matches older forum
+  reverse-engineering. You can turn this off in Settings.
+
+## Stacking: which copies of a buff trigger
+
+* Two buffs are the **same spell** when they share **name, value and source group**. Only the first
+  copy (in read order) triggers on a hit. The others stay on the bubble, are marked
+  "duplicate, waits" in the UI, and are used by the next hit.
+* Anything that differs **stacks**. That includes a different % (you asked for that rule), a different school
+  blade, or the same blade from a different source.
+* Source groups (`src/data/sources.ts`):
+  * **Deck**: learned spell. A teammate's deck Stormblade on you is the same spell as yours.
+  * **Treasure Card**: counts as Deck by default. Forum reports disagree on this, so it is a setting.
+  * **Item Card**: gear, wand, jewel and mount cards. All item-card copies of one spell are one group,
+    per forum reports that jewel and gear item cards don't stack with each other.
+  * **Pet Card** and **Pet May Cast**: their own groups (*unverified*).
+  * **Enchanted (Deck/TC)** and **Enchanted Item Card**: Sharpened Blade / Potent Trap versions. These
+    are separate spells and get the enchant bonus added (default +20%, *unverified*, adjustable).
+  * **Custom #**: the fallback you asked for. Same name + same number means same group; different
+    numbers stack.
+* Auras and globals: only one of each at a time. Adding a new one replaces the old one.
+
+## Read order (your LIFO question)
+
+Your belief is half right, according to what we found:
+
+* **Wards (traps, shields, absorbs) are read newest first (LIFO).** Forum testers report that the most
+  recently placed ward triggers first. A prism cast before a trap fires after it, for example.
+* **Charms (blades, weaknesses) are read in the order they were cast (FIFO)**, according to a forum
+  write-up of the "charm layer". This barely matters, because charms multiply. It only changes rounding
+  and which duplicate copy is left behind.
+
+Both orders can be switched in **Rules & settings**. The ward order is the one that matters, because it
+decides which shield eats your pierce first.
+
+## Over time
+
+* **DoTs.** Charms, aura, global, damage stat and crit are locked in at cast and used up once for the whole
+  spell, so a blade boosts both the initial hit and the DoT. Each tick then goes through the target's
+  traps, shields, resist and boost *at that moment*, and uses up the wards it triggers. Forum players agree
+  that "blades affect the whole spell, traps affect one tick". You can turn off ward consumption by ticks
+  in Settings.
+* **HoTs.** Same idea: your outgoing healing, heal charms and global are applied at cast, and incoming
+  healing plus heal wards apply per tick.
+* Ticks happen when you press **Next round**. Auras count down there too.
+
+## Healing
+
+Base → heal charms (Guiding Light) → global (Sanctuary, Doom and Gloom) → outgoing heal → crit →
+incoming heal → heal wards on the target (Infection). Heals in the calculator target you. Drains heal
+for `drain%` of the damage dealt, adjusted by outgoing and incoming healing.
+
+## Multi-hit spells
+
+Hits like Hydra's three heads are resolved one after another. Each hit uses up the buffs it triggers,
+so a universal blade is spent on the first head.
+
+## Things not modeled yet
+
+* PvP crit/block formulas and the PvP resist curve. Enter a crit multiplier yourself for PvP.
+* Accuracy, shadow pips, and spells with side effects (self-damage, convert, steal charm).
+* Per-target AoE differences: enter each target separately.
+
+## Data
+
+`src/data/spells.ts` and `src/data/buffs.ts` hold ranks 1–7 for all seven schools, X-pip spells, and
+the common blades, traps, shields, weaknesses and globals with current rebalanced values. We cross-checked
+them against public community data but **could not reach the Wizard101 Central wiki from the build
+environment**, so please correct any drifted numbers. You can also edit any value in the UI and save
+custom spells. Contributions welcome: rank 8+ spells, Shadow and Mastery spells, auras.

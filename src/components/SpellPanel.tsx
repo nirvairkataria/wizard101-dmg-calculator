@@ -1,0 +1,174 @@
+import { useMemo } from 'react';
+import { SPELLS, blankSpell } from '../data/spells';
+import { SCHOOL_INFO } from '../data/schools';
+import type { School, SpellDef } from '../engine/types';
+import type { CastInput } from '../engine/calc';
+import { useStore, type SpellDraft } from '../state/store';
+import { SearchSelect, type Option } from './SearchSelect';
+import { Num, SchoolIcon, SchoolSelect } from './common';
+import { Icon } from './Icon';
+
+export const ENCHANTS: { label: string; value: number }[] = [
+  { label: 'None', value: 0 },
+  { label: 'Strong (+100)', value: 100 },
+  { label: 'Giant (+125)', value: 125 },
+  { label: 'Monstrous (+210)', value: 210 },
+  { label: 'Gargantuan (+275)', value: 275 },
+  { label: 'Colossal (+300)', value: 300 },
+  { label: 'Epic (+350)', value: 350 },
+];
+
+export function draftFromSpell(sp: SpellDef): SpellDraft {
+  return {
+    spellId: sp.id,
+    name: sp.name,
+    school: sp.school,
+    isX: sp.pips === 'X',
+    pips: sp.pips === 'X' ? 5 : sp.pips,
+    hits: sp.hits.map((h) => ({ ...h, base: Math.round((h.min + h.max) / 2) })),
+    dotTotal: sp.dot?.total ?? 0,
+    dotRounds: sp.dot?.rounds ?? 3,
+    heal: sp.heal ? Math.round((sp.heal.min + sp.heal.max) / 2) : 0,
+    hotTotal: sp.hot?.total ?? 0,
+    hotRounds: sp.hot?.rounds ?? 3,
+    drainPct: sp.drainPct ?? 0,
+    enchantFlat: 0,
+  };
+}
+
+export function draftToSpell(d: SpellDraft, id: string): SpellDef {
+  return {
+    id, name: d.name, school: d.school, pips: d.isX ? 'X' : d.pips, kind: d.hits.length || d.dotTotal ? 'damage' : 'heal',
+    hits: d.hits.map(({ school, base }) => ({ school, min: base, max: base })),
+    dot: d.dotTotal ? { total: d.dotTotal, rounds: d.dotRounds } : undefined,
+    heal: d.heal ? { min: d.heal, max: d.heal } : undefined,
+    hot: d.hotTotal ? { total: d.hotTotal, rounds: d.hotRounds } : undefined,
+    drainPct: d.drainPct || undefined,
+    custom: true,
+  };
+}
+
+export function draftToInput(d: SpellDraft): CastInput {
+  const m = d.isX ? Math.max(0, d.pips) : 1;
+  return {
+    name: d.name,
+    school: d.school,
+    hits: d.hits.map((h) => ({ school: h.school, base: h.base * m })),
+    dot: d.dotTotal ? { total: d.dotTotal * m, rounds: d.dotRounds } : undefined,
+    heal: d.heal ? d.heal * m : undefined,
+    hot: d.hotTotal ? { total: d.hotTotal * m, rounds: d.hotRounds } : undefined,
+    drainPct: d.drainPct || undefined,
+    enchantFlat: d.enchantFlat,
+  };
+}
+
+function SpellOption({ sp }: { sp: SpellDef }) {
+  const dmg = sp.hits.map((h) => (h.min === h.max ? `${h.min}` : `${h.min}-${h.max}`)).join(' + ');
+  const parts = [dmg, sp.dot && `${sp.dot.total} over ${sp.dot.rounds}`, sp.heal && `heal ${sp.heal.min}`, sp.hot && `${sp.hot.total} heal over ${sp.hot.rounds}`].filter(Boolean);
+  return (
+    <span className="opt-row">
+      <SchoolIcon school={sp.school} />
+      <span className="opt-name">{sp.name}</span>
+      <span className="pips"><Icon name="pip" size={12} /> {sp.pips}</span>
+      <span className="opt-meta">{parts.join(' · ')}{sp.pips === 'X' ? ' per pip' : ''}{sp.aoe ? ' · AoE' : ''}</span>
+    </span>
+  );
+}
+
+export function SpellPanel() {
+  const { state, dispatch } = useStore();
+  const d = state.draft;
+  const set = (patch: Partial<SpellDraft>) => d && dispatch({ type: 'draft', draft: { ...d, ...patch } });
+
+  const options: Option<SpellDef>[] = useMemo(() => {
+    const all = [...state.customSpells.map((s) => ({ ...s, custom: true })), ...SPELLS];
+    return all.map((sp) => ({
+      key: sp.id,
+      label: sp.name,
+      group: sp.custom ? 'My spells' : SCHOOL_INFO[sp.school].label,
+      search: `${sp.school} ${sp.kind} ${sp.aliases?.join(' ') ?? ''} ${sp.dot ? 'dot' : ''} ${sp.hot ? 'hot heal' : ''}`,
+      value: sp,
+      render: <SpellOption sp={sp} />,
+    }));
+  }, [state.customSpells]);
+
+  const isCustom = d?.spellId ? state.customSpells.some((s) => s.id === d.spellId) : false;
+  const original = d?.spellId ? [...state.customSpells, ...SPELLS].find((s) => s.id === d.spellId) : undefined;
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Spell</h2>
+        <div className="row gap">
+          <button className="ghost" onClick={() => dispatch({ type: 'draft', draft: draftFromSpell(blankSpell(d?.school)) })}>New custom</button>
+          {d && (
+            <button className="ghost" onClick={() => {
+              const id = isCustom && d.spellId ? d.spellId : 'custom-' + Date.now().toString(36);
+              dispatch({ type: 'saveSpell', spell: draftToSpell(d, id) });
+              dispatch({ type: 'draft', draft: { ...d, spellId: id } });
+            }}>{isCustom ? 'Update my spell' : 'Save to my spells'}</button>
+          )}
+          {isCustom && d?.spellId && <button className="ghost danger" onClick={() => dispatch({ type: 'deleteSpell', id: d.spellId! })}>Delete</button>}
+        </div>
+      </div>
+      <SearchSelect options={options} placeholder="Search spells… (e.g. storm, kraken, heal, dot)" onSelect={(sp) => dispatch({ type: 'draft', draft: draftFromSpell(sp) })} />
+
+      {!d ? <p className="empty">Pick a spell to start. Every number it fills in can be edited.</p> : (
+        <div className="spell-editor" style={{ ['--c' as string]: SCHOOL_INFO[d.school].color }}>
+          <div className="row gap wrap">
+            <label className="field inline"><span>Name</span><input value={d.name} onChange={(e) => set({ name: e.target.value })} /></label>
+            <label className="field inline"><span>School</span><SchoolSelect value={d.school} onChange={(school) => set({ school, hits: d.hits.length === 1 ? [{ ...d.hits[0], school }] : d.hits })} /></label>
+            <label className="field inline"><span>Pips</span><Num value={d.pips} min={0} width={50} onChange={(pips) => set({ pips })} /></label>
+            <label className="field inline" title="X-pip spells: the numbers below are per pip and get multiplied by the pips spent">
+              <input type="checkbox" checked={d.isX} onChange={(e) => set({ isX: e.target.checked })} /> <span>X-pip (per pip)</span>
+            </label>
+          </div>
+          {original?.note && <p className="hint">ℹ {original.note}</p>}
+
+          <div className="parts">
+            {d.hits.map((h, i) => (
+              <div className="part" key={i}>
+                <span className="part-label"><SchoolIcon school={h.school} /> {d.hits.length > 1 ? `Hit ${i + 1}` : 'Base damage'}</span>
+                {d.hits.length > 1 && <SchoolSelect value={h.school} onChange={(school: School) => set({ hits: d.hits.map((x, j) => (j === i ? { ...x, school } : x)) })} />}
+                <Num value={h.base} width={80} onChange={(base) => set({ hits: d.hits.map((x, j) => (j === i ? { ...x, base } : x)) })} />
+                {h.min !== h.max && (
+                  <span className="range">
+                    {(['min', 'avg', 'max'] as const).map((k) => {
+                      const v = k === 'min' ? h.min : k === 'max' ? h.max : Math.round((h.min + h.max) / 2);
+                      return <button key={k} className={'chip' + (h.base === v ? ' on' : '')} onClick={() => set({ hits: d.hits.map((x, j) => (j === i ? { ...x, base: v } : x)) })}>{k} {v}</button>;
+                    })}
+                  </span>
+                )}
+                <button className="mini danger" onClick={() => set({ hits: d.hits.filter((_, j) => j !== i) })} title="Remove hit">✕</button>
+              </div>
+            ))}
+            <button className="ghost small" onClick={() => set({ hits: [...d.hits, { school: d.school, min: 0, max: 0, base: 0 }] })}>+ add hit</button>
+
+            <div className="part">
+              <span className="part-label"><Icon name="dot" size={18} /> Damage over time</span>
+              <Num value={d.dotTotal} width={80} onChange={(dotTotal) => set({ dotTotal })} /> over
+              <Num value={d.dotRounds} min={1} width={44} onChange={(dotRounds) => set({ dotRounds })} /> rounds
+            </div>
+            <div className="part">
+              <span className="part-label"><Icon name="heal" size={18} /> Heal</span>
+              <Num value={d.heal} width={80} onChange={(heal) => set({ heal })} />
+              <span className="part-label"><Icon name="hot" size={18} /> Heal over time</span>
+              <Num value={d.hotTotal} width={80} onChange={(hotTotal) => set({ hotTotal })} /> over
+              <Num value={d.hotRounds} min={1} width={44} onChange={(hotRounds) => set({ hotRounds })} /> rounds
+            </div>
+            <div className="part">
+              <span className="part-label">Drain</span>
+              <Num value={d.drainPct} width={56} suffix="%" onChange={(drainPct) => set({ drainPct })} />
+              <span className="part-label">Enchantment</span>
+              <select value={ENCHANTS.some((e) => e.value === d.enchantFlat) ? d.enchantFlat : -1} onChange={(e) => Number(e.target.value) >= 0 && set({ enchantFlat: Number(e.target.value) })}>
+                {ENCHANTS.map((e) => <option key={e.value} value={e.value}>{e.label}</option>)}
+                <option value={-1}>Custom</option>
+              </select>
+              <Num value={d.enchantFlat} width={60} onChange={(enchantFlat) => set({ enchantFlat })} title="Flat damage added by the enchantment" />
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
