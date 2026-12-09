@@ -80,7 +80,7 @@ These match the developers' published examples: equal ratings give 75% and ×1.2
 
 * An AoE uses your blades, charms and aura once for the whole cast, and each enemy's traps, shields, absorbs
   and aura on its own hit. Each enemy's resist, boost and block rating apply to its hit, so crit chance is
-  expected damage are worked out per enemy and then added up.
+  worked out per enemy (shown in the per-enemy table).
 * Spells with one part on a single target and another on everyone (Sun Serpent, Avenging Fossil) give the
   main target the whole spell and every other enemy only the "all enemies" parts.
 * DoTs are tracked per enemy and tick through that enemy's wards.
