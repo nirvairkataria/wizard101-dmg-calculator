@@ -11,11 +11,12 @@ community testing (mostly the official Wizard101 forums), so treat anything mark
 |---|---|---|
 | 1. Base | Spell base damage (min/avg/max, editable) + enchantment flat bonus + your flat damage stat | High |
 | 2. Charms on you | Blades (+%) and weaknesses (−%) that affect the hit's school, multiplied one at a time | High |
-| 3. Aura | Your aura, if it affects the school | High |
+| 3. Aura | Your aura, if it affects the school. Pierce auras (Cosmic Charge, Flawless, Infallible) add to your pierce for step 8 instead | High |
 | 4. Global | The battlefield bubble, if it affects the school | High |
 | 5. Damage stat | Your damage % for that school | High |
 | 6. Critical | × crit multiplier from your crit rating vs the target's block (see below) | High for the formula; placement only affects rounding |
 | 7. Wards on target | Traps (+%) and shields (−%). **Pierce is used up shield by shield** | Medium |
+| 7b. Enemy aura | A "damage taken" aura on the target (Attenuate +20%). Not used up | Medium for its place in the order |
 | 8. Resist | Target resist (universal + school) minus *leftover* pierce (never below 0) | Medium-high |
 | 9. Boost | Target boost / weakness to the school (pierce doesn't apply) | High |
 | 10. Absorbs | Flat absorbs soak damage, then are removed | Medium |
@@ -43,7 +44,8 @@ These match the developers' published examples: equal ratings give 75% and ×1.2
 
 * **Heals** use your crit against the block of whoever you heal (yourself in this app), and they can't be blocked.
 * **Vengeance** (an aura) adds +20 percentage points to crit chance only. **Conviction** on the enemy
-  adds +20 points of block chance. Enter that as "Block chance bonus" on the target.
+  adds +20 points of block chance. Add it from the buff search and it goes in the enemy's aura slot, or
+  enter it as "Block chance bonus" on the target.
 * The developers describe crit and block as one roll (they add up to 100%). Some third-party calculators
   assume a second block roll instead, so a crit lands chance² of the time. That's a setting.
 * **PvP** uses different, unpublished rules. Use the manual chance and multiplier on the target.
@@ -68,7 +70,12 @@ These match the developers' published examples: equal ratings give 75% and ×1.2
     are separate spells and get the enchant bonus added: **+10%** for both Sharpened Blade and Potent Trap (adjustable).
   * **Custom #**: the fallback you asked for. Same name + same number means same group; different
     numbers stack.
-* Auras and globals: only one of each at a time. Adding a new one replaces the old one.
+* Auras and globals: only one of each at a time. Adding a new one replaces the old one. You and the enemy
+  each have an aura slot. Auras last 4 rounds and count down on **Next round**.
+* Aura effects the calculator doesn't count are listed in each aura's note: accuracy, power pip chance,
+  "you take +10% more Ice damage" drawbacks, defensive auras (Fortify, Brace, Stabilize), and an enemy's
+  own damage or healing auras (Starfall, Pathogen). They still fill the aura slot, so adding one replaces
+  the aura that was there.
 
 ## Read order
 
@@ -155,4 +162,4 @@ so a universal blade is spent on the first head.
 the common blades, traps, shields, weaknesses and globals with current rebalanced values. We cross-checked
 them against public community data but **could not reach the Wizard101 Central wiki from the build
 environment**, so please correct any drifted numbers. You can also edit any value in the UI and save
-custom spells. Contributions welcome: rank 8+ spells, Shadow and Mastery spells, auras.
+custom spells. Contributions welcome: Shadow and Mastery spells, and any auras outside the Star school.

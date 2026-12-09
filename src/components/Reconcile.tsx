@@ -28,6 +28,7 @@ function Editor({ rec, onDone }: { rec: CastRecord; onDone: () => void }) {
     ...rec.pre.you.map((b) => ({ b, where: 'you' })),
     ...rec.pre.enemy.map((b) => ({ b, where: 'enemy' })),
     ...(rec.pre.aura ? [{ b: rec.pre.aura, where: 'aura' }] : []),
+    ...(rec.pre.enemyAura ? [{ b: rec.pre.enemyAura, where: 'enemy aura' }] : []),
     ...(rec.pre.global ? [{ b: rec.pre.global, where: 'global' }] : []),
   ];
   const toggle = (uid: string) => setRemove((r) => (r.includes(uid) ? r.filter((x) => x !== uid) : [...r, uid]));

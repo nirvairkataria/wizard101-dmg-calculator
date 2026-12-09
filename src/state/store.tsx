@@ -96,8 +96,8 @@ function migrateSettings(s: Settings, from: number): Settings {
 export const ctxOf = (s: AppState): Ctx => ({ player: s.player, enemy: s.enemy, settings: s.settings });
 
 /** Which list a buff belongs in. */
-export function slotOf(b: Pick<BuffInstance, 'layer' | 'stat'>): 'you' | 'enemy' | 'aura' | 'global' {
-  if (b.layer === 'aura') return 'aura';
+export function slotOf(b: Pick<BuffInstance, 'layer' | 'stat' | 'onEnemy'>): 'you' | 'enemy' | 'aura' | 'enemyAura' | 'global' {
+  if (b.layer === 'aura') return b.onEnemy ? 'enemyAura' : 'aura';
   if (b.layer === 'global') return 'global';
   if (b.layer === 'charm') return 'you';
   return b.stat === 'healing' ? 'you' : 'enemy';
@@ -138,18 +138,23 @@ function reducer(s: AppState, a: Action): AppState {
     case 'removeEffect': return withSnapshot(s, removeEffect(b, a.uid));
     case 'reconcile': return withSnapshot(s, applyReconcile(b, a.castId, a.mods, ctxOf(s)));
     case 'addBuff': {
-      const slot = a.buff.layer === 'aura' || a.buff.layer === 'global' ? slotOf(a.buff) : a.side ?? slotOf(a.buff);
-      if (slot === 'aura') return withSnapshot(s, { ...b, aura: a.buff });
+      // An aura goes on whichever side was picked; otherwise its own default side.
+      const slot = a.buff.layer === 'aura' && a.side ? (a.side === 'enemy' ? 'enemyAura' : 'aura')
+        : a.buff.layer === 'aura' || a.buff.layer === 'global' ? slotOf(a.buff) : a.side ?? slotOf(a.buff);
+      if (slot === 'aura') return withSnapshot(s, { ...b, aura: { ...a.buff, onEnemy: undefined } });
+      if (slot === 'enemyAura') return withSnapshot(s, { ...b, enemyAura: { ...a.buff, onEnemy: true } });
       if (slot === 'global') return withSnapshot(s, { ...b, global: a.buff });
       return withSnapshot(s, { ...b, [slot]: [...b[slot], a.buff] });
     }
     case 'updateBuff': {
       if (b.aura?.uid === a.buff.uid) return { ...s, battle: { ...b, aura: a.buff } };
+      if (b.enemyAura?.uid === a.buff.uid) return { ...s, battle: { ...b, enemyAura: a.buff } };
       if (b.global?.uid === a.buff.uid) return { ...s, battle: { ...b, global: a.buff } };
       return { ...s, battle: mapBuff(b, a.buff.uid, (l) => l.map((x) => (x.uid === a.buff.uid ? a.buff : x))) };
     }
     case 'removeBuff': {
       if (b.aura?.uid === a.uid) return withSnapshot(s, { ...b, aura: null });
+      if (b.enemyAura?.uid === a.uid) return withSnapshot(s, { ...b, enemyAura: null });
       if (b.global?.uid === a.uid) return withSnapshot(s, { ...b, global: null });
       return withSnapshot(s, mapBuff(b, a.uid, (l) => l.filter((x) => x.uid !== a.uid)));
     }
@@ -168,7 +173,7 @@ function reducer(s: AppState, a: Action): AppState {
       return { ...s, battle: s.history[s.history.length - 1], history: s.history.slice(0, -1) };
     }
     case 'resetBattle': return withSnapshot(s, emptyBattle());
-    case 'clearBuffs': return withSnapshot(s, { ...b, you: [], enemy: [], aura: null, global: null });
+    case 'clearBuffs': return withSnapshot(s, { ...b, you: [], enemy: [], aura: null, enemyAura: null, global: null });
     case 'saveSpell': return { ...s, customSpells: [...s.customSpells.filter((x) => x.id !== a.spell.id), a.spell] };
     case 'deleteSpell': return { ...s, customSpells: s.customSpells.filter((x) => x.id !== a.id) };
     case 'saveEnemy': return { ...s, savedEnemies: [...s.savedEnemies.filter((x) => x.id !== a.enemy.id), a.enemy].sort((x, y) => x.name.localeCompare(y.name)) };

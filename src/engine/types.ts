@@ -16,8 +16,14 @@ export type Affects = School[] | 'all';
 export type Layer = 'charm' | 'ward' | 'aura' | 'global';
 
 /** What a buff modifies. */
-/** 'crit' = bonus critical chance in percentage points (e.g. Vengeance). */
-export type Stat = 'damage' | 'healing' | 'crit';
+/**
+ * 'crit' = bonus critical chance in percentage points (e.g. Vengeance).
+ * 'pierce' = extra pierce in percentage points (Cosmic Charge, Flawless).
+ * 'incoming' = damage taken by whoever has it (Attenuate on the enemy; Brace on you).
+ * 'block' = extra block chance in percentage points (an enemy's Conviction lowers your crit chance).
+ * 'other' = an effect the calculator doesn't model (pip auras); kept so it fills the aura slot.
+ */
+export type Stat = 'damage' | 'healing' | 'crit' | 'pierce' | 'incoming' | 'block' | 'other';
 
 export type BuffCategory =
   | 'blade'
@@ -44,6 +50,8 @@ export interface BuffDef {
   affects: Affects;
   /** Duration for auras. */
   rounds?: number;
+  /** Auras cast on the enemy (Attenuate, Starfall, Pathogen) or ones enemies cast on themselves. */
+  onEnemy?: boolean;
   aliases?: string[];
   note?: string;
 }
@@ -66,6 +74,8 @@ export interface BuffInstance {
   customStack: number;
   /** Remaining rounds for auras. */
   roundsLeft?: number;
+  /** An aura on the enemy rather than on you. */
+  onEnemy?: boolean;
 }
 
 export type SourceId = 'deck' | 'tc' | 'item' | 'pet' | 'maycast' | 'ench' | 'ench-item' | 'custom';

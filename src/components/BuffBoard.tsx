@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { BUFFS, CATEGORY_LABEL } from '../data/buffs';
+import { BUFFS, BUFF_BY_ID, CATEGORY_LABEL } from '../data/buffs';
 import { customBuffDefs } from '../data/customBuff';
 import { SOURCES, SOURCE_BY_ID } from '../data/sources';
 import { CAST_SCHOOL_COLOR } from '../data/schools';
@@ -14,12 +14,29 @@ export type BuffStatus = 'used' | 'dup' | 'active' | 'gambit' | 'idle';
 
 const GROUP_ORDER: BuffDef['category'][] = ['blade', 'trap', 'shield', 'weakness', 'global', 'aura', 'absorb', 'heal-boost', 'heal-debuff'];
 
+/** What a buff's number changes, in a few words ('' for plain damage). */
+export function statLabel(b: Pick<BuffDef, 'stat' | 'onEnemy' | 'layer'>): string {
+  const enemy = b.layer === 'aura' && b.onEnemy;
+  switch (b.stat) {
+    case 'healing': return enemy ? 'healing it gets, not counted' : 'healing';
+    case 'crit': return 'crit chance';
+    case 'pierce': return 'pierce';
+    case 'incoming': return enemy ? 'damage it takes' : 'damage you take, not counted';
+    case 'block': return enemy ? 'its block chance' : 'your block chance, not counted';
+    case 'other': return 'not counted';
+    default: return enemy ? 'its damage, not counted' : '';
+  }
+}
+
+const valueLabel = (d: Pick<BuffDef, 'stat' | 'flat' | 'value'>) => (d.stat === 'other' ? '—' : d.flat ? `${d.value}` : `${d.value > 0 ? '+' : ''}${d.value}%`);
+
 function BuffOptionRow({ def }: { def: BuffDef }) {
+  const what = statLabel(def);
   return (
-    <span className="opt-row">
+    <span className="opt-row" title={def.note}>
       <Icon name={def.category} size={20} color={CAST_SCHOOL_COLOR[def.castSchool]} />
-      <span className="opt-name">{def.name}</span>
-      <span className="opt-meta">{def.flat ? def.value : `${def.value > 0 ? '+' : ''}${def.value}%`} · {affectsLabel(def.affects)}{def.stat === 'healing' ? ' · healing' : def.stat === 'crit' ? ' · crit chance' : ''}</span>
+      <span className="opt-name">{def.name}{def.layer === 'aura' && def.onEnemy && <span className="tag">on enemy</span>}</span>
+      <span className="opt-meta">{valueLabel(def)} · {affectsLabel(def.affects)}{what ? ` · ${what}` : ''}</span>
     </span>
   );
 }
@@ -34,7 +51,7 @@ export function BuffPicker({ onPick, placeholder }: { onPick: (d: BuffDef) => vo
           key: d.id,
           label: d.name,
           group: CATEGORY_LABEL[d.category] + 's',
-          search: `${d.aliases?.join(' ') ?? ''} ${d.castSchool} ${d.category} ${affectsLabel(d.affects)}`,
+          search: `${d.aliases?.join(' ') ?? ''} ${d.castSchool} ${d.category} ${affectsLabel(d.affects)} ${d.stat} ${d.layer === 'aura' ? (d.castSchool === 'astral' ? 'star astral ' : '') + (d.onEnemy ? 'enemy debuff' : '') : ''} ${d.note ?? ''}`,
           value: d,
           render: <BuffOptionRow def={d} />,
         })),
@@ -106,6 +123,7 @@ export function BuffRow({ buff, index, status, showOrder = true, canUp, canDown 
 }) {
   const { dispatch } = useStore();
   const update = (b: BuffInstance) => dispatch({ type: 'updateBuff', buff: b });
+  const note = buff.defId ? BUFF_BY_ID[buff.defId]?.note : undefined;
   const statusLabel = { used: 'used', dup: 'duplicate, waits', active: 'applies', gambit: 'gambit removes', idle: '' }[status];
   return (
     <li className={`buff-row status-${status}`} style={{ ['--c' as string]: CAST_SCHOOL_COLOR[buff.castSchool] }}>
@@ -122,7 +140,8 @@ export function BuffRow({ buff, index, status, showOrder = true, canUp, canDown 
           {statusLabel && <span className={`badge badge-${status}`}>{statusLabel}</span>}
         </div>
         <div className="buff-line small">
-          <span className="cat">{CATEGORY_LABEL[buff.category]}{buff.stat === 'healing' ? ' (healing)' : buff.stat === 'crit' ? ' (crit chance)' : ''}</span>
+          <span className="cat">{CATEGORY_LABEL[buff.category]}{statLabel(buff) ? ` (${statLabel(buff)})` : ''}</span>
+          {note && <span className="buff-note" title={note}>ℹ</span>}
           <AffectsPicker value={buff.affects} onChange={(a) => update({ ...buff, affects: a })} />
         </div>
       </div>
@@ -221,8 +240,12 @@ export function BuffBoard({ used, dups, active, gambit }: { used: Set<string>; d
       </div>
       <div className="slots">
         <div className="slot">
-          <h3><Icon name="aura" size={18} /> Aura <span className="hint">— one at a time, lasts several rounds</span></h3>
-          {b.aura ? <ol className="buff-list"><BuffRow buff={b.aura} index={0} status={status(b.aura)} showOrder={false} /></ol> : <p className="empty">No aura. Add &quot;Aura (custom)&quot; from the search box.</p>}
+          <h3><Icon name="aura" size={18} /> Your aura <span className="hint">— one at a time, lasts several rounds</span></h3>
+          {b.aura ? <ol className="buff-list"><BuffRow buff={b.aura} index={0} status={status(b.aura)} showOrder={false} /></ol> : <p className="empty">No aura. Type &quot;aura&quot; in the search box to see them all.</p>}
+        </div>
+        <div className="slot">
+          <h3><Icon name="aura" size={18} /> Enemy aura <span className="hint">— Attenuate and other auras cast on it, or its own aura</span></h3>
+          {b.enemyAura ? <ol className="buff-list"><BuffRow buff={b.enemyAura} index={0} status={status(b.enemyAura)} showOrder={false} /></ol> : <p className="empty">No enemy aura.</p>}
         </div>
         <div className="slot">
           <h3><Icon name="global" size={18} /> Global <span className="hint">— one bubble at a time; a new one replaces it</span></h3>

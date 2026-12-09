@@ -113,12 +113,15 @@ export function Tracker({ removing }: { removing: Set<string> }) {
       </div>
       <p className="hint">Your own DoTs and HoTs are added when you cast. Add teammates&apos; effects by hand. For example, HoTs on you count toward Thundering Jinn&apos;s gambit.</p>
       <AddEffectForm advanced={adv} />
-      {visible.length === 0 && !b.aura && <p className="empty">No active DoTs, HoTs or auras.</p>}
+      {visible.length === 0 && !b.aura && !b.enemyAura && <p className="empty">No active DoTs, HoTs or auras.</p>}
       {table('On you', onYou)}
       {table('On the enemy', onEnemy)}
       {hidden > 0 && <p className="hint">{hidden} effect(s) hidden. Turn on Advanced to see them.</p>}
       {b.aura && (
         <p className="row gap"><Icon name="aura" size={16} /> {b.aura.name} {b.aura.value > 0 ? '+' : ''}{b.aura.value}% · {b.aura.roundsLeft ?? '∞'} rounds left</p>
+      )}
+      {b.enemyAura && (
+        <p className="row gap"><Icon name="aura" size={16} /> Enemy: {b.enemyAura.name} {b.enemyAura.value > 0 ? '+' : ''}{b.enemyAura.value}% · {b.enemyAura.roundsLeft ?? '∞'} rounds left</p>
       )}
     </section>
   );

@@ -61,5 +61,6 @@ export function makeBuff(def: BuffDef, source: SourceId, settings: Settings, cus
     source,
     customStack,
     roundsLeft: def.rounds,
+    ...(def.onEnemy ? { onEnemy: true } : {}),
   };
 }

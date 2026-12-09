@@ -26,10 +26,14 @@ export function CalculatorPage() {
   const active = new Set<string>();
   const b = state.battle;
   if (input) {
-    const stats = new Set([input.hits.length || input.dot ? 'damage' : '', input.hits.length || input.dot || input.heal || input.hot ? 'crit' : '', input.heal || input.hot || input.drainPct ? 'healing' : '']);
+    const dmg = !!(input.hits.length || input.dot);
+    const stats = new Set([dmg ? 'damage' : '', dmg ? 'pierce' : '', input.hits.length || input.dot || input.heal || input.hot ? 'crit' : '', input.heal || input.hot || input.drainPct ? 'healing' : '']);
     for (const slot of [b.aura, b.global]) {
       if (slot && stats.has(slot.stat) && schools.some((s) => affectsSchool(slot.affects, s))) active.add(slot.uid);
     }
+    // On the enemy, only "damage taken" and block-chance auras change your hit.
+    const ea = b.enemyAura;
+    if (ea && dmg && (ea.stat === 'incoming' || ea.stat === 'block') && schools.some((s) => affectsSchool(ea.affects, s))) active.add(ea.uid);
   }
 
   return (

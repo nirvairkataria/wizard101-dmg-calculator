@@ -10,6 +10,8 @@ export interface BoardSnapshot {
   you: BuffInstance[];
   enemy: BuffInstance[];
   aura: BuffInstance | null;
+  /** The enemy's aura (Attenuate cast on it, or one it cast on itself). */
+  enemyAura?: BuffInstance | null;
   global: BuffInstance | null;
 }
 
@@ -37,6 +39,8 @@ export interface BattleState {
   /** The enemy's bubble, in cast order (traps, shields, absorbs). */
   enemy: BuffInstance[];
   aura: BuffInstance | null;
+  /** The enemy's aura slot (Attenuate on it, or its own aura). */
+  enemyAura?: BuffInstance | null;
   global: BuffInstance | null;
   effects: TrackedEffect[];
   log: LogEntry[];
@@ -54,7 +58,7 @@ export interface BattleState {
 }
 
 export const emptyBattle = (): BattleState => ({
-  round: 1, you: [], enemy: [], aura: null, global: null, effects: [], log: [], damageDealt: 0, healingDone: 0,
+  round: 1, you: [], enemy: [], aura: null, enemyAura: null, global: null, effects: [], log: [], damageDealt: 0, healingDone: 0,
   otherDamage: 0, enemyHealed: 0, otherHealing: 0, damageTaken: 0, casts: [],
 });
 
@@ -145,6 +149,15 @@ function selectCharms(list: BuffInstance[], school: School, stat: 'damage' | 'he
   return out;
 }
 
+/** Your pierce for a school: the stat, plus a pierce aura (Cosmic Charge, Flawless...). */
+function pierceFor(school: School, state: BattleState, ctx: Ctx, steps: Step[], value: number): number {
+  const base = ctx.player.schools[school].pierce || 0;
+  const a = state.aura;
+  if (!a || a.stat !== 'pierce' || !affectsSchool(a.affects, school)) return base;
+  steps.push({ label: a.name, detail: `+${a.value}% pierce (aura) → ${base + a.value}% total`, value, kind: 'aura' });
+  return base + a.value;
+}
+
 /** Caster-side modifiers: base -> charms -> aura -> global -> stat -> crit. */
 function casterSide(
   base: number, school: School, stat: 'damage' | 'healing', charms: BuffInstance[], state: BattleState, ctx: Ctx, crit: boolean, steps: Step[],
@@ -207,6 +220,11 @@ function targetSideDamage(
         steps.push({ label: b.name, detail: `${pct(b.value)} trap`, value: v, kind: 'ward' });
       }
     }
+  }
+  const ea = state.enemyAura;
+  if (ea && ea.stat === 'incoming' && ea.value && affectsSchool(ea.affects, school)) {
+    v = mul(v, 1 + ea.value / 100, s);
+    steps.push({ label: ea.name, detail: `${pct(ea.value)} damage taken (enemy aura)`, value: v, kind: 'aura' });
   }
   const uniR = ctx.enemy.universalResist || 0;
   const resist = uniR + (ctx.enemy.resist[school] || 0);
@@ -301,7 +319,7 @@ export function resolveCast(state0: BattleState, input0: CastInput, ctx: Ctx, cr
     const charms = selectCharms(state.you, h.school, 'damage', ctx, t);
     charmCache.set(h.school, multiHit ? [] : charms);
     const caster = casterSide(base, h.school, 'damage', charms, state, ctx, crit, steps);
-    const final = targetSideDamage(caster, h.school, stats.pierce, state, ctx, t, steps);
+    const final = targetSideDamage(caster, h.school, pierceFor(h.school, state, ctx, steps, caster), state, ctx, t, steps);
     instantDamage += final;
     parts.push({ label: multiHit ? `${input.name} — hit ${i + 1}` : input.name, school: h.school, kind: 'hit', steps, value: final });
   });
@@ -317,7 +335,7 @@ export function resolveCast(state0: BattleState, input0: CastInput, ctx: Ctx, cr
     const charms = charmCache.get(school) ?? selectCharms(state.you, school, 'damage', ctx, t);
     const total = casterSide(base, school, 'damage', charms, state, ctx, crit, steps);
     const ticks = splitTicks(total, input.dot.rounds);
-    const pierce = ctx.player.schools[school].pierce;
+    const pierce = pierceFor(school, state, ctx, steps, ticks[0]);
     const estSteps: Step[] = [];
     const perTickEst = targetSideDamage(ticks[0], school, pierce, state, ctx, null, estSteps, false);
     dotEstimate = perTickEst * ticks.length;
@@ -376,7 +394,7 @@ export function resolveCast(state0: BattleState, input0: CastInput, ctx: Ctx, cr
 
   const record: CastRecord = {
     id: newUid(), round: state.round, name: input.name, input, crit,
-    pre: { you: state.you, enemy: state.enemy, aura: state.aura, global: state.global },
+    pre: { you: state.you, enemy: state.enemy, aura: state.aura, enemyAura: state.enemyAura ?? null, global: state.global },
     damage: instantDamage, heal: instantHeal, dotUid: dotEffect?.uid, hotUid: hotEffect?.uid,
     gambitNote: gambit?.active ? gambit.summary : undefined,
   };
@@ -452,19 +470,23 @@ export function nextRound(state: BattleState, ctx: Ctx): { state: BattleState; t
     if (rest.length) effects.push({ ...e, ticks: rest, done: e.done + amount });
   }
 
-  let aura = state.aura;
-  if (aura && aura.roundsLeft !== undefined) {
-    const left = aura.roundsLeft - 1;
+  const age = (a: BuffInstance | null | undefined, whose: string): BuffInstance | null => {
+    if (!a) return null;
+    if (a.roundsLeft === undefined) return a;
+    const left = a.roundsLeft - 1;
     if (left <= 0) {
-      log.push({ round: nextRoundNo, text: `${aura.name} wore off` });
-      aura = null;
-    } else aura = { ...aura, roundsLeft: left };
-  }
+      log.push({ round: nextRoundNo, text: `${a.name} wore off${whose}` });
+      return null;
+    }
+    return { ...a, roundsLeft: left };
+  };
+  const aura = age(state.aura, '');
+  const enemyAura = age(state.enemyAura, ' (enemy)');
   log.push({ round: nextRoundNo, text: `— Round ${nextRoundNo} —` });
 
   return {
     state: {
-      ...state, round: nextRoundNo, enemy, you, aura, effects, log,
+      ...state, round: nextRoundNo, enemy, you, aura, enemyAura, effects, log,
       damageDealt: state.damageDealt + damage,
       healingDone: state.healingDone + healing,
       otherDamage: (state.otherDamage ?? 0) + otherDamage,
@@ -516,6 +538,7 @@ export function reconcileBoard(rec: CastRecord, mods: ReconcileMods): BoardSnaps
     you: [...rec.pre.you.filter((b) => !rm.has(b.uid)), ...mods.addYou],
     enemy: [...rec.pre.enemy.filter((b) => !rm.has(b.uid)), ...mods.addEnemy],
     aura: rec.pre.aura && !rm.has(rec.pre.aura.uid) ? rec.pre.aura : null,
+    enemyAura: rec.pre.enemyAura && !rm.has(rec.pre.enemyAura.uid) ? rec.pre.enemyAura : null,
     global: rec.pre.global && !rm.has(rec.pre.global.uid) ? rec.pre.global : null,
   };
 }

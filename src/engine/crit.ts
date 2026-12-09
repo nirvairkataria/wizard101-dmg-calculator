@@ -43,7 +43,7 @@ export interface CritInfo {
 }
 
 /** Work out crit chance and multiplier for a damage hit on the enemy, or a heal on yourself. */
-export function critInfo(ctx: Ctx, school: School, kind: 'damage' | 'healing', state?: Pick<BattleState, 'aura' | 'global'>): CritInfo {
+export function critInfo(ctx: Ctx, school: School, kind: 'damage' | 'healing', state?: Pick<BattleState, 'aura' | 'global'> & { enemyAura?: BattleState['enemyAura'] }): CritInfo {
   const { player, enemy, settings } = ctx;
   const crit = player.schools[school].critRating;
   const block = kind === 'damage' ? enemy.blockRating : player.schools[school].blockRating;
@@ -55,6 +55,9 @@ export function critInfo(ctx: Ctx, school: School, kind: 'damage' | 'healing', s
     if (slot && slot.stat === 'crit' && affectsSchool(slot.affects, school)) bonus += slot.value;
   }
   if (kind === 'damage') bonus -= enemy.blockChanceBonus || 0;
+  // An enemy's Conviction-style aura adds to its block chance.
+  const ea = state?.enemyAura;
+  if (kind === 'damage' && ea && ea.stat === 'block' && affectsSchool(ea.affects, school)) bonus -= ea.value;
 
   const manualChance = kind === 'damage' && enemy.critChanceOverride !== null && enemy.critChanceOverride !== undefined;
   const base = manualChance ? (enemy.critChanceOverride as number) / 100 : critChanceFromRatings(crit, block, player.level, k);
