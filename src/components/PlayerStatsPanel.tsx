@@ -10,7 +10,7 @@ const COLS: { key: keyof SchoolStats; label: string; icon: IconKey; suffix?: str
   { key: 'damage', label: 'Damage', icon: 'damage', suffix: '%', help: 'Damage % from your stats page (already includes universal damage).' },
   { key: 'flatDamage', label: 'Flat dmg', icon: 'flat', help: 'Flat damage, added to the spell’s base damage.' },
   { key: 'critRating', label: 'Critical rating', icon: 'critical', help: 'Critical RATING from your stats page (not a percent). Your crit chance and crit multiplier are worked out against each enemy\u2019s block.' },
-  { key: 'blockRating', label: 'Block rating', icon: 'resist', help: 'Your block rating. Used to work out critical heals you receive.' },
+  { key: 'blockRating', label: 'Block rating', icon: 'block', help: 'Your block rating. Used to work out critical heals you receive.' },
   { key: 'pierce', label: 'Pierce', icon: 'pierce', suffix: '%', help: 'Armor piercing %. Eats through shields first, then resist.' },
 ];
 

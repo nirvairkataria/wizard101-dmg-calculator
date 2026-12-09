@@ -66,7 +66,7 @@ export function EnemyPanel({ focus }: { focus: School[] }) {
       <div className="row gap wrap">
         <label className="field inline"><span>Name</span><input value={e.name} onChange={(ev) => set({ name: ev.target.value })} /></label>
         <label className="field inline"><span><Icon name="health" size={16} /> Health</span><Num value={e.maxHealth} width={90} onChange={(maxHealth) => set({ maxHealth })} /></label>
-        <label className="field inline" title="The enemy's block rating. Compared with your critical rating."><span><Icon name="resist" size={16} /> Block rating</span><Num value={e.blockRating} width={70} onChange={(blockRating) => set({ blockRating })} /></label>
+        <label className="field inline" title="The enemy's block rating. Compared with your critical rating."><span><Icon name="block" size={16} /> Block rating</span><Num value={e.blockRating} width={70} onChange={(blockRating) => set({ blockRating })} /></label>
         <label className="field inline" title="Extra block chance in percentage points, e.g. Conviction (+20%)."><span>Block chance bonus</span><Num value={e.blockChanceBonus} width={52} suffix="%" onChange={(blockChanceBonus) => set({ blockChanceBonus })} /></label>
       </div>
 

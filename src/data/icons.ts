@@ -1,6 +1,6 @@
 /*
  * Icon sources, tried in order:
- *  1. a file bundled in public/icons/<key>.png (listed in LOCAL_ICONS): the school icons and the blade;
+ *  1. a file bundled in public/icons/<key>.png (listed in LOCAL_ICONS): school, stat and blade icons;
  *  2. the Wizard101 Central wiki (Special:FilePath redirects to the image by file name);
  *  3. a built-in glyph, so a missing or blocked image never breaks the UI.
  *
@@ -13,12 +13,13 @@ export type IconKey =
   | 'fire' | 'ice' | 'storm' | 'myth' | 'life' | 'death' | 'balance' | 'astral' | 'shadow'
   | 'star' | 'sun' | 'moon' | 'universal'
   | 'blade' | 'trap' | 'shield' | 'weakness' | 'absorb' | 'aura' | 'global' | 'heal-boost' | 'heal-debuff'
-  | 'damage' | 'critical' | 'pierce' | 'resist' | 'heal' | 'incoming' | 'outgoing' | 'pip' | 'health' | 'dot' | 'hot' | 'flat';
+  | 'damage' | 'critical' | 'pierce' | 'resist' | 'heal' | 'incoming' | 'outgoing' | 'pip' | 'health' | 'dot' | 'hot' | 'flat' | 'flat-resist' | 'block';
 
 export const LOCAL_ICONS = new Set<IconKey>([
   'blade',
   'fire', 'ice', 'storm', 'myth', 'life', 'death', 'balance', 'shadow',
   'star', 'sun', 'moon', 'global',
+  'damage', 'pierce', 'aura', 'health', 'resist', 'flat', 'flat-resist', 'critical', 'block',
 ]);
 
 /**
@@ -59,7 +60,7 @@ export const GLYPH: Record<IconKey, string> = {
   fire: '🔥', ice: '❄', storm: '⚡', myth: '⬢', life: '❦', death: '☠', balance: '⚖', astral: '✦', shadow: '◐',
   star: '★', sun: '☀', moon: '☾', universal: '◌',
   blade: '⚔', trap: '✹', shield: '⛨', weakness: '↓', absorb: '▣', aura: '◎', global: '◍', 'heal-boost': '✚', 'heal-debuff': '✖',
-  damage: '✦', critical: '✷', pierce: '➶', resist: '⛉', heal: '✚', incoming: '⇲', outgoing: '⇱', pip: '●', health: '♥', dot: '☄', hot: '❀', flat: '+',
+  damage: '✦', critical: '✷', pierce: '➶', resist: '⛉', heal: '✚', incoming: '⇲', outgoing: '⇱', pip: '●', health: '♥', dot: '☄', hot: '❀', flat: '+', 'flat-resist': '⊖', block: '⛊',
 };
 
 export function iconUrls(name: IconKey): string[] {
