@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useReducer, type Dispatch, type R
 import { addManualEffect, applyReconcile, damageOn, emptyBattle, newUid, nextRound, refocus, removeEffect, removeFoeFromBattle, setCastDamage, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
 import { defaultEnemy, defaultPlayer, defaultSettings } from '../engine/defaults';
 import { effectSide } from '../engine/gambit';
+import type { DeckLoadout } from '../engine/deck';
 import type { BuffInstance, BuffPreset, EnemyStats, Foe, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef } from '../engine/types';
 
 /** Editable copy of the selected spell (all numbers can be overridden by the user). */
@@ -43,6 +44,10 @@ export interface AppState {
   customSpells: SpellDef[];
   savedEnemies: SavedEnemy[];
   buffPresets: BuffPreset[];
+  /** Deck loadouts (Deck builder tab). */
+  decks: DeckLoadout[];
+  /** The loadout shown in the Deck builder and offered in the calculator. */
+  activeDeck: string | null;
 }
 
 export type Action =
@@ -75,7 +80,10 @@ export type Action =
   | { type: 'deleteEnemy'; id: string }
   | { type: 'savePreset'; preset: BuffPreset }
   | { type: 'deletePreset'; id: string }
-  | { type: 'applyPreset'; preset: BuffPreset; replace: boolean };
+  | { type: 'applyPreset'; preset: BuffPreset; replace: boolean }
+  | { type: 'saveDeck'; deck: DeckLoadout; activate?: boolean }
+  | { type: 'deleteDeck'; id: string }
+  | { type: 'activeDeck'; id: string | null };
 
 const KEY = 'w101-dmg-calc:v1';
 /** Bump when a default changes in a way saved settings should pick up. */
@@ -92,7 +100,7 @@ function load(): AppState {
   const first = newFoe();
   const base: AppState = {
     player: defaultPlayer(), foes: [first], aoeSkip: [], settings: defaultSettings(), battle: { ...emptyBattle(), focus: first.uid },
-    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [],
+    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], decks: [], activeDeck: null,
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -268,6 +276,16 @@ function reduce(s: AppState, a: Action): AppState {
     case 'deleteSpell': return { ...s, customSpells: s.customSpells.filter((x) => x.id !== a.id) };
     case 'saveEnemy': return { ...s, savedEnemies: [...s.savedEnemies.filter((x) => x.id !== a.enemy.id), a.enemy].sort((x, y) => x.name.localeCompare(y.name)) };
     case 'deleteEnemy': return { ...s, savedEnemies: s.savedEnemies.filter((x) => x.id !== a.id) };
+    case 'saveDeck': {
+      const i = s.decks.findIndex((d) => d.id === a.deck.id);
+      const decks = i < 0 ? [...s.decks, a.deck] : s.decks.map((d, j) => (j === i ? a.deck : d));
+      return { ...s, decks, activeDeck: a.activate || !s.activeDeck ? a.deck.id : s.activeDeck };
+    }
+    case 'deleteDeck': {
+      const decks = s.decks.filter((d) => d.id !== a.id);
+      return { ...s, decks, activeDeck: s.activeDeck === a.id ? decks[0]?.id ?? null : s.activeDeck };
+    }
+    case 'activeDeck': return { ...s, activeDeck: a.id };
     case 'savePreset': return { ...s, buffPresets: [...s.buffPresets.filter((x) => x.id !== a.preset.id), a.preset].sort((x, y) => x.name.localeCompare(y.name)) };
     case 'deletePreset': return { ...s, buffPresets: s.buffPresets.filter((x) => x.id !== a.id) };
     case 'applyPreset': return withSnapshot(s, applyPreset(b, a.preset, a.replace));

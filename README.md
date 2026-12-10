@@ -49,6 +49,11 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   The **Reconcile** button next to Cast opens the same popup for any spell, with an "It crit" toggle.
 * **Reconcile**: correct an earlier cast if you went second (for example, add the shield the enemy put up first)
   or type in the number the game showed. Totals and DoT ticks still to come update.
+* **Deck builder**: save deck loadouts (main deck and Treasure Cards) checked against your deck's limits
+  (deck size, max copies, max school copies, Treasure Card slots). Cards are drawn from the spell and buff
+  lists (no card art is bundled), with a school, pip and card-type summary. **Use** loads a card in the
+  calculator, the active loadout's cards show up as one-click picks above the spell and buff searches, and a
+  **share code** sends a loadout to a friend.
 
 See [`docs/MECHANICS.md`](docs/MECHANICS.md) for the rules the calculator uses and how confident we are in each.
 

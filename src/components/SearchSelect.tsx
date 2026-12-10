@@ -31,12 +31,18 @@ export function SearchSelect<T>({ options, extraOptions, onSelect, placeholder, 
   const filtered = useMemo(() => {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return options;
+    const whole = terms.join(' ');
+    const rank = (label: string) => {
+      const l = label.toLowerCase();
+      return l === whole ? 0 : l.startsWith(whole) ? 1 : l.startsWith(terms[0]) ? 2 : 3;
+    };
     const matches = options
       .filter((o) => {
         const hay = `${o.label} ${o.search ?? ''} ${o.group ?? ''}`.toLowerCase();
         return terms.every((t) => hay.includes(t));
       })
-      .sort((a, b) => Number(!a.label.toLowerCase().startsWith(terms[0])) - Number(!b.label.toLowerCase().startsWith(terms[0])));
+      // Exact name first, then names starting with the first word, then the rest (stable within each).
+      .sort((a, b) => rank(a.label) - rank(b.label));
     return [...matches, ...(extraOptions?.(q) ?? [])];
   }, [q, options, extraOptions]);
 

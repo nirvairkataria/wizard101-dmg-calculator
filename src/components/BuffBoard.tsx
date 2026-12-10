@@ -9,6 +9,7 @@ import { focusedFoe, slotOf, useStore } from '../state/store';
 import { FoeTabs } from './Foes';
 import { EffectSection } from './Effects';
 import { Icon } from './Icon';
+import { DeckStrip } from './DeckStrip';
 import { SearchSelect, type Option } from './SearchSelect';
 import { AffectsPicker, Num, affectsLabel } from './common';
 
@@ -100,9 +101,12 @@ export function BuffPicker({ onPick, placeholder, filter, custom, forEnemy }: {
 export function BuffSearch() {
   const { state, dispatch } = useStore();
   const [side, setSide] = useState<'auto' | 'you' | 'enemy'>('auto');
+  const add = (def: BuffDef, source: SourceId = 'deck') => dispatch({ type: 'addBuff', buff: makeBuff(def, source, state.settings), side: side === 'auto' ? undefined : side });
   return (
+    <>
+    <DeckStrip buffs={(def, tc) => add(def, tc ? 'tc' : 'deck')} />
     <div className="row gap buff-search">
-      <div className="grow"><BuffPicker onPick={(def) => dispatch({ type: 'addBuff', buff: makeBuff(def, 'deck', state.settings), side: side === 'auto' ? undefined : side })} /></div>
+      <div className="grow"><BuffPicker onPick={(def) => add(def)} /></div>
       {state.settings.showAdvanced && (
         <select value={side} onChange={(e) => setSide(e.target.value as typeof side)} title="Which bubble the buff goes on">
           <option value="auto">Auto side</option>
@@ -111,6 +115,7 @@ export function BuffSearch() {
         </select>
       )}
     </div>
+    </>
   );
 }
 

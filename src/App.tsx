@@ -3,6 +3,7 @@ import { CalculatorPage } from './components/CalculatorPage';
 import { PlayerStatsPanel } from './components/PlayerStatsPanel';
 import { SettingsPanel } from './components/SettingsPanel';
 import { Icon } from './components/Icon';
+import { DeckPage } from './components/DeckPage';
 
 type Tab = 'calc' | 'stats' | 'settings' | 'deck';
 
@@ -24,7 +25,7 @@ export default function App() {
         {tab === 'calc' && <CalculatorPage />}
         {tab === 'stats' && <PlayerStatsPanel />}
         {tab === 'settings' && <SettingsPanel />}
-        {tab === 'deck' && <div className="page"><section className="card"><h2>Deck builder</h2><p className="empty">Coming soon.</p></section></div>}
+        {tab === 'deck' && <DeckPage onUse={() => go('calc')} />}
       </main>
       <footer className="app-footer">
         Unofficial fan-made tool, not affiliated with KingsIsle Entertainment. Wizard101 and its icons are trademarks of KingsIsle. Spell values are editable defaults, so check them against the game.
