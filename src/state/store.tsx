@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useReducer, type Dispatch, type R
 import { addManualEffect, applyReconcile, damageOn, emptyBattle, newUid, nextRound, refocus, removeEffect, removeFoeFromBattle, setCastDamage, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
 import { defaultEnemy, defaultPlayer, defaultSettings } from '../engine/defaults';
 import { effectSide } from '../engine/gambit';
-import type { DeckLoadout } from '../engine/deck';
+import { pileFor, spend, type DeckLoadout, type Pile } from '../engine/deck';
 import type { BuffInstance, BuffPreset, EnemyStats, Foe, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef } from '../engine/types';
 
 /** Editable copy of the selected spell (all numbers can be overridden by the user). */
@@ -46,8 +46,12 @@ export interface AppState {
   buffPresets: BuffPreset[];
   /** Deck loadouts (Deck builder tab). */
   decks: DeckLoadout[];
-  /** The loadout shown in the Deck builder and offered in the calculator. */
+  /** The loadout shown in the Deck builder. */
   activeDeck: string | null;
+  /** The loadout you're fighting with: shown under the calculator, listed first in the searches, counted as you cast. */
+  deckInUse: string | null;
+  /** Show copies left this fight instead of the whole deck. */
+  deckLive: boolean;
 }
 
 export type Action =
@@ -61,7 +65,8 @@ export type Action =
   | { type: 'settings'; settings: Settings }
   | { type: 'draft'; draft: SpellDraft | null }
   | { type: 'battle'; battle: BattleState; snapshot?: boolean }
-  | { type: 'addBuff'; buff: BuffInstance; side?: 'you' | 'enemy' }
+  /** fromDeck: the buff came out of the deck in use, so a copy is used. */
+  | { type: 'addBuff'; buff: BuffInstance; side?: 'you' | 'enemy'; fromDeck?: boolean }
   | { type: 'addEffect'; effect: { kind: 'dot' | 'hot'; on: 'you' | 'enemy'; name: string; school: School; perTick: number; rounds: number } }
   | { type: 'removeEffect'; uid: string }
   | { type: 'reconcile'; castId: string; mods: ReconcileMods }
@@ -83,7 +88,12 @@ export type Action =
   | { type: 'applyPreset'; preset: BuffPreset; replace: boolean }
   | { type: 'saveDeck'; deck: DeckLoadout; activate?: boolean }
   | { type: 'deleteDeck'; id: string }
-  | { type: 'activeDeck'; id: string | null };
+  | { type: 'activeDeck'; id: string | null }
+  | { type: 'deckInUse'; id: string | null }
+  | { type: 'deckLive'; on: boolean }
+  /** Use (or give back, n < 0) copies of a card in the deck in use. */
+  | { type: 'spendCard'; pile: Pile; key: string; n: number }
+  | { type: 'refillDeck' };
 
 const KEY = 'w101-dmg-calc:v1';
 /** Bump when a default changes in a way saved settings should pick up. */
@@ -96,11 +106,11 @@ const fixFoe = (f: Partial<Foe>, uid: string): Foe => {
   return { ...d, ...f, uid: f.uid ?? uid, resist: { ...d.resist, ...f.resist }, boost: { ...d.boost, ...f.boost } };
 };
 
-function load(): AppState {
+export function load(): AppState {
   const first = newFoe();
   const base: AppState = {
     player: defaultPlayer(), foes: [first], aoeSkip: [], settings: defaultSettings(), battle: { ...emptyBattle(), focus: first.uid },
-    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], decks: [], activeDeck: null,
+    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false,
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -125,6 +135,16 @@ function load(): AppState {
   } catch {
     return base;
   }
+}
+
+export const deckInUse = (s: Pick<AppState, 'decks' | 'deckInUse'>): DeckLoadout | null => s.decks.find((d) => d.id === s.deckInUse) ?? null;
+
+/** A copy of this card leaves the deck in use (main deck first, then Treasure Cards), if it's in there. */
+function spendFromDeck(s: AppState, battle: BattleState, key: string | null | undefined): BattleState {
+  const d = deckInUse(s);
+  if (!d || !key) return battle;
+  const pile = pileFor(d, battle.deckUsed, key);
+  return pile ? { ...battle, deckUsed: spend(d, battle.deckUsed, pile, key) } : battle;
 }
 
 /** The enemy being edited in the Target panel and hit by single-target spells. */
@@ -184,7 +204,7 @@ export function applyPreset(b: BattleState, p: BuffPreset, replace: boolean): Ba
   };
 }
 
-function reducer(s: AppState, a: Action): AppState {
+export function reducer(s: AppState, a: Action): AppState {
   return normalize(reduce(s, a));
 }
 
@@ -222,7 +242,8 @@ function reduce(s: AppState, a: Action): AppState {
     case 'toggleAoeSkip': return { ...s, aoeSkip: s.aoeSkip.includes(a.uid) ? s.aoeSkip.filter((u) => u !== a.uid) : [...s.aoeSkip, a.uid] };
     case 'settings': return { ...s, settings: a.settings };
     case 'draft': return { ...s, draft: a.draft };
-    case 'battle': return a.snapshot === false ? { ...s, battle: a.battle } : withSnapshot(s, a.battle);
+    // A cast: a copy of the spell leaves the deck in use.
+    case 'battle': return a.snapshot === false ? { ...s, battle: a.battle } : withSnapshot(s, spendFromDeck(s, a.battle, s.draft?.spellId && 'spell:' + s.draft.spellId));
     case 'addEffect': return withSnapshot(s, addManualEffect(b, a.effect));
     case 'removeEffect': return withSnapshot(s, removeEffect(b, a.uid));
     case 'reconcile': {
@@ -233,16 +254,17 @@ function reduce(s: AppState, a: Action): AppState {
     case 'castConfirmed': {
       let nb = a.battle;
       for (const [id, dmg] of Object.entries(a.actual)) nb = setCastDamage(nb, id, dmg);
-      return withSnapshot(s, nb);
+      return withSnapshot(s, spendFromDeck(s, nb, s.draft?.spellId && 'spell:' + s.draft.spellId));
     }
     case 'addBuff': {
       // An aura goes on whichever side was picked; otherwise its own default side.
+      const nb = a.fromDeck ? spendFromDeck(s, b, a.buff.defId && 'buff:' + a.buff.defId) : b;
       const slot = a.buff.layer === 'aura' && a.side ? (a.side === 'enemy' ? 'enemyAura' : 'aura')
         : a.buff.layer === 'aura' || a.buff.layer === 'global' ? slotOf(a.buff) : a.side ?? slotOf(a.buff);
-      if (slot === 'aura') return withSnapshot(s, { ...b, aura: { ...a.buff, onEnemy: undefined } });
-      if (slot === 'enemyAura') return withSnapshot(s, { ...b, enemyAura: { ...a.buff, onEnemy: true } });
-      if (slot === 'global') return withSnapshot(s, { ...b, global: a.buff });
-      return withSnapshot(s, { ...b, [slot]: [...b[slot], a.buff] });
+      if (slot === 'aura') return withSnapshot(s, { ...nb, aura: { ...a.buff, onEnemy: undefined } });
+      if (slot === 'enemyAura') return withSnapshot(s, { ...nb, enemyAura: { ...a.buff, onEnemy: true } });
+      if (slot === 'global') return withSnapshot(s, { ...nb, global: a.buff });
+      return withSnapshot(s, { ...nb, [slot]: [...nb[slot], a.buff] });
     }
     case 'updateBuff': {
       if (b.aura?.uid === a.buff.uid) return { ...s, battle: { ...b, aura: a.buff } };
@@ -283,9 +305,16 @@ function reduce(s: AppState, a: Action): AppState {
     }
     case 'deleteDeck': {
       const decks = s.decks.filter((d) => d.id !== a.id);
-      return { ...s, decks, activeDeck: s.activeDeck === a.id ? decks[0]?.id ?? null : s.activeDeck };
+      return { ...s, decks, activeDeck: s.activeDeck === a.id ? decks[0]?.id ?? null : s.activeDeck, deckInUse: s.deckInUse === a.id ? null : s.deckInUse };
     }
     case 'activeDeck': return { ...s, activeDeck: a.id };
+    case 'deckInUse': return { ...s, deckInUse: a.id };
+    case 'deckLive': return { ...s, deckLive: a.on };
+    case 'spendCard': {
+      const d = deckInUse(s);
+      return d ? withSnapshot(s, { ...b, deckUsed: spend(d, b.deckUsed, a.pile, a.key, a.n) }) : s;
+    }
+    case 'refillDeck': return withSnapshot(s, { ...b, deckUsed: {} });
     case 'savePreset': return { ...s, buffPresets: [...s.buffPresets.filter((x) => x.id !== a.preset.id), a.preset].sort((x, y) => x.name.localeCompare(y.name)) };
     case 'deletePreset': return { ...s, buffPresets: s.buffPresets.filter((x) => x.id !== a.id) };
     case 'applyPreset': return withSnapshot(s, applyPreset(b, a.preset, a.replace));

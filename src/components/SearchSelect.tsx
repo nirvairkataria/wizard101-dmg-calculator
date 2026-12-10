@@ -13,11 +13,13 @@ export interface Option<T> {
 }
 
 /** Searchable dropdown (combobox) with keyboard navigation. */
-export function SearchSelect<T>({ options, extraOptions, onSelect, placeholder, clearOnSelect = true, autoFocus }: {
+export function SearchSelect<T>({ options, leadOptions, extraOptions, onSelect, placeholder, clearOnSelect = true, autoFocus }: {
   options: Option<T>[];
+  /** Listed first while nothing is typed (e.g. the cards in your deck); hidden once you search. */
+  leadOptions?: Option<T>[];
   /** Options built from the typed text (e.g. "add this as a custom buff"), listed after the matches. */
   extraOptions?: (query: string) => Option<T>[];
-  onSelect: (v: T) => void;
+  onSelect: (v: T, option: Option<T>) => void;
   placeholder?: string;
   clearOnSelect?: boolean;
   autoFocus?: boolean;
@@ -30,7 +32,7 @@ export function SearchSelect<T>({ options, extraOptions, onSelect, placeholder, 
 
   const filtered = useMemo(() => {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!terms.length) return options;
+    if (!terms.length) return leadOptions?.length ? [...leadOptions, ...options] : options;
     const whole = terms.join(' ');
     const rank = (label: string) => {
       const l = label.toLowerCase();
@@ -44,7 +46,7 @@ export function SearchSelect<T>({ options, extraOptions, onSelect, placeholder, 
       // Exact name first, then names starting with the first word, then the rest (stable within each).
       .sort((a, b) => rank(a.label) - rank(b.label));
     return [...matches, ...(extraOptions?.(q) ?? [])];
-  }, [q, options, extraOptions]);
+  }, [q, options, leadOptions, extraOptions]);
 
   useEffect(() => setActive(0), [q]);
   useEffect(() => {
@@ -57,7 +59,7 @@ export function SearchSelect<T>({ options, extraOptions, onSelect, placeholder, 
   }, [active]);
 
   const choose = (o: Option<T>) => {
-    onSelect(o.value);
+    onSelect(o.value, o);
     if (clearOnSelect) setQ(''); else setQ(o.label);
     setOpen(false);
   };

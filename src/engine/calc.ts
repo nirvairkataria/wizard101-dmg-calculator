@@ -65,6 +65,8 @@ export interface BattleState {
   foes?: Record<string, Bubble>;
   /** Net damage on each enemy (damage minus healing it received), keyed by Foe.uid. */
   foeDamage?: Record<string, number>;
+  /** Deck cards used this fight (see engine/deck.ts usedKey). */
+  deckUsed?: Record<string, number>;
 }
 
 /** An enemy's bubble: its wards (traps, shields, absorbs) and its aura. */

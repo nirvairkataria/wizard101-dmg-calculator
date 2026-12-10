@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { resolveTargets } from '../engine/calc';
+import { copiesLeft, newLoadout, type DeckLoadout } from '../engine/deck';
+import { makeBuff } from '../engine/defaults';
+import { BUFF_BY_ID } from '../data/buffs';
+import { SPELLS } from '../data/spells';
+import { draftFromSpell, draftToInput } from '../components/SpellPanel';
+import { castTargets } from '../components/Foes';
+import { ctxOf, load, reducer, type AppState } from './store';
+
+const deck: DeckLoadout = { ...newLoadout('storm', 'Storm'), main: [{ key: 'spell:tempest', count: 2 }, { key: 'buff:stormblade', count: 1 }], tc: [{ key: 'spell:tempest', count: 1 }] };
+
+function start(): AppState {
+  let s = load();
+  s = reducer(s, { type: 'saveDeck', deck });
+  s = reducer(s, { type: 'deckInUse', id: deck.id });
+  return reducer(s, { type: 'draft', draft: draftFromSpell(SPELLS.find((x) => x.id === 'tempest')!) });
+}
+function cast(s: AppState): AppState {
+  const input = draftToInput(s.draft!);
+  const { targets, primary } = castTargets(s, input);
+  return reducer(s, { type: 'battle', battle: resolveTargets(s.battle, input, ctxOf(s), false, targets, primary).newState });
+}
+const left = (s: AppState, pile: 'main' | 'tc', key: string) => copiesLeft(deck, s.battle.deckUsed, pile, key);
+
+describe('live deck counts', () => {
+  it('casting a spell from the deck in use uses a copy: main deck first, then Treasure Cards', () => {
+    let s = start();
+    s = cast(s);
+    expect(left(s, 'main', 'spell:tempest')).toBe(1);
+    s = cast(cast(s));
+    expect(left(s, 'main', 'spell:tempest')).toBe(0);
+    expect(left(s, 'tc', 'spell:tempest')).toBe(0);
+    // Nothing left: casting again changes nothing.
+    expect(cast(s).battle.deckUsed).toEqual(s.battle.deckUsed);
+  });
+
+  it('the saved loadout never changes', () => {
+    const s = cast(start());
+    expect(s.decks[0]).toEqual(deck);
+  });
+
+  it('Undo gives the copy back and New fight refills the deck', () => {
+    let s = cast(cast(start()));
+    s = reducer(s, { type: 'undo' });
+    expect(left(s, 'main', 'spell:tempest')).toBe(1);
+    s = reducer(s, { type: 'resetBattle' });
+    expect(left(s, 'main', 'spell:tempest')).toBe(2);
+  });
+
+  it('copies survive Next round', () => {
+    let s = cast(start());
+    s = reducer(s, { type: 'nextRound' });
+    expect(left(s, 'main', 'spell:tempest')).toBe(1);
+  });
+
+  it('a buff counts only when it comes from the deck', () => {
+    let s = start();
+    s = reducer(s, { type: 'addBuff', buff: makeBuff(BUFF_BY_ID['stormblade'], 'deck', s.settings) });
+    expect(left(s, 'main', 'buff:stormblade')).toBe(1);
+    s = reducer(s, { type: 'addBuff', buff: makeBuff(BUFF_BY_ID['stormblade'], 'deck', s.settings), fromDeck: true });
+    expect(left(s, 'main', 'buff:stormblade')).toBe(0);
+  });
+
+  it('spells not in the deck, or with no deck in use, are not counted', () => {
+    let s = reducer(start(), { type: 'deckInUse', id: null });
+    s = cast(s);
+    expect(s.battle.deckUsed ?? {}).toEqual({});
+  });
+
+  it('manual corrections stay between none used and the whole pile', () => {
+    let s = start();
+    s = reducer(s, { type: 'spendCard', pile: 'main', key: 'spell:tempest', n: 5 });
+    expect(left(s, 'main', 'spell:tempest')).toBe(0);
+    s = reducer(s, { type: 'spendCard', pile: 'main', key: 'spell:tempest', n: -9 });
+    expect(left(s, 'main', 'spell:tempest')).toBe(2);
+    s = reducer(reducer(s, { type: 'spendCard', pile: 'tc', key: 'spell:tempest', n: 1 }), { type: 'refillDeck' });
+    expect(s.battle.deckUsed).toEqual({});
+  });
+});

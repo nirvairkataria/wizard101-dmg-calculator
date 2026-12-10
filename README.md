@@ -51,9 +51,13 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   or type in the number the game showed. Totals and DoT ticks still to come update.
 * **Deck builder**: save deck loadouts (main deck and Treasure Cards) checked against your deck's limits
   (deck size, max copies, max school copies, Treasure Card slots). Cards are drawn from the spell and buff
-  lists (no card art is bundled), with a school, pip and card-type summary. **Use** loads a card in the
-  calculator, the active loadout's cards show up as one-click picks above the spell and buff searches, and a
-  **share code** sends a loadout to a friend.
+  lists (no card art is bundled), each with its school and card-type icon, plus a school, pip and type summary.
+  A **share code** sends a loadout to a friend.
+* **Deck in use**: pick the loadout you're fighting with under the calculator (or "Use in calculator" in the
+  Deck builder). Its cards are listed first in the spell and buff searches while the box is empty.
+  **Live** shows the copies left this fight: casting one of its spells, or adding one of its buffs from the
+  deck, uses a copy (main deck first, then Treasure Cards). Undo gives it back, New fight refills it, and
+  − / + corrects a count. The saved loadout itself never changes.
 
 See [`docs/MECHANICS.md`](docs/MECHANICS.md) for the rules the calculator uses and how confident we are in each.
 

@@ -7,7 +7,7 @@ import { useStore, type SpellDraft } from '../state/store';
 import { SearchSelect, type Option } from './SearchSelect';
 import { Num, SchoolIcon, SchoolSelect } from './common';
 import { Icon } from './Icon';
-import { DeckStrip } from './DeckStrip';
+import { useDeckLead } from './DeckInUse';
 import { GambitEditor } from './GambitEditor';
 import { describeGambit } from '../engine/gambit';
 
@@ -115,6 +115,9 @@ export function SpellPanel() {
     }));
   }, [state.customSpells]);
 
+  // The deck in use comes first while the search box is empty.
+  const deckLead = useDeckLead<SpellDef>('spell', (c) => c.spell, (c) => <SpellOption sp={c.spell!} />);
+
   const isCustom = d?.spellId ? state.customSpells.some((s) => s.id === d.spellId) : false;
   const original = d?.spellId ? [...state.customSpells, ...SPELLS].find((s) => s.id === d.spellId) : undefined;
 
@@ -134,8 +137,7 @@ export function SpellPanel() {
           {isCustom && d?.spellId && <button className="ghost danger" onClick={() => dispatch({ type: 'deleteSpell', id: d.spellId! })}>Delete</button>}
         </div>
       </div>
-      <DeckStrip spells={(sp) => dispatch({ type: 'draft', draft: draftFromSpell(sp) })} />
-      <SearchSelect options={options} placeholder="Search spells… (e.g. storm, kraken, heal, dot)" onSelect={(sp) => dispatch({ type: 'draft', draft: draftFromSpell(sp) })} />
+      <SearchSelect options={options} leadOptions={deckLead} placeholder="Search spells… (e.g. storm, kraken, heal, dot)" onSelect={(sp) => dispatch({ type: 'draft', draft: draftFromSpell(sp) })} />
 
       {!d ? <p className="empty">Pick a spell to start. Every number it fills in can be edited.</p> : (
         <div className="spell-editor" style={{ ['--c' as string]: SCHOOL_INFO[d.school].color }}>

@@ -414,9 +414,25 @@ tr.removing td { opacity: .6; }
 .bar-track { height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
 .bar-fill { display: block; height: 100%; border-radius: 4px; }
 .bar-n { text-align: right; color: var(--muted); }
-.deck-strip { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 0 0 8px; }
-.deck-strip .chip { display: inline-flex; align-items: center; gap: 3px; border-color: color-mix(in srgb, var(--c) 60%, transparent); color: var(--text); }
-.deck-strip-pick { font-size: 11px; padding: 1px 4px; max-width: 140px; }
-.tc-mark { font-size: 9px; margin-left: 3px; padding: 0 3px; border-radius: 3px; background: rgba(232,196,106,.2); color: var(--gold); }
 .w-art-icon { display: grid; place-items: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 .w-art-sep { width: 1px; align-self: stretch; margin: 8px 0; background: rgba(255,255,255,.15); }
+
+/* Deck in use / Live mode */
+.w-card.spent { filter: grayscale(.85); opacity: .55; }
+.w-left { font-size: 15px; }
+.w-left small { font-size: 11px; color: var(--muted); font-weight: 500; }
+.card-grid.compact { grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 8px; }
+.w-count .mini { padding: 0 5px; }
+.card-grid.compact .w-card { aspect-ratio: auto; min-height: 168px; }
+.card-grid.compact .w-art { min-height: 44px; }
+.card-grid.compact .w-text { min-height: 0; }
+.deck-in-use .pile { margin-top: 8px; }
+.deck-lead { display: flex; align-items: center; gap: 8px; width: 100%; }
+.deck-lead > :first-child { flex: 1; min-width: 0; }
+.deck-lead-n { flex: none; font-size: 11px; font-weight: 700; color: var(--gold); border: 1px solid rgba(232,196,106,.4); border-radius: 10px; padding: 0 6px; }
+.deck-lead.spent { opacity: .5; }
+.live-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 12px; border: 1px solid var(--line); color: var(--muted); cursor: pointer; }
+.live-toggle.on { border-color: #4fbf5b; color: #7fe08a; background: rgba(79,191,91,.12); }
+.live-toggle input { margin: 0; }
+button.in-use { border-color: #4fbf5b; color: #7fe08a; background: rgba(79,191,91,.12); }
+.live-note { color: #7fe08a; }

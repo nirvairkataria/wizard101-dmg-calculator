@@ -22,7 +22,7 @@ export default function App() {
         </nav>
       </header>
       <main>
-        {tab === 'calc' && <CalculatorPage />}
+        {tab === 'calc' && <CalculatorPage onDecks={() => go('deck')} />}
         {tab === 'stats' && <PlayerStatsPanel />}
         {tab === 'settings' && <SettingsPanel />}
         {tab === 'deck' && <DeckPage onUse={() => go('calc')} />}

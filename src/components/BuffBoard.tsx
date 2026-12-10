@@ -9,7 +9,8 @@ import { focusedFoe, slotOf, useStore } from '../state/store';
 import { FoeTabs } from './Foes';
 import { EffectSection } from './Effects';
 import { Icon } from './Icon';
-import { DeckStrip } from './DeckStrip';
+import { useDeckLead } from './DeckInUse';
+import { pileFor } from '../engine/deck';
 import { SearchSelect, type Option } from './SearchSelect';
 import { AffectsPicker, Num, affectsLabel } from './common';
 
@@ -49,8 +50,11 @@ function BuffOptionRow({ def }: { def: BuffDef }) {
 }
 
 /** Searchable buff library; calls onPick with the chosen definition. */
-export function BuffPicker({ onPick, placeholder, filter, custom, forEnemy }: {
-  onPick: (d: BuffDef) => void;
+export function BuffPicker({ onPick, placeholder, filter, custom, forEnemy, leadOptions }: {
+  /** fromDeck: picked from the deck-in-use options at the top. */
+  onPick: (d: BuffDef, fromDeck?: boolean) => void;
+  /** Listed first while nothing is typed (the deck in use). */
+  leadOptions?: Option<BuffDef>[];
   placeholder?: string;
   /** Only offer these buffs (keep the function stable, e.g. defined outside the component). */
   filter?: (d: BuffDef) => boolean;
@@ -95,18 +99,22 @@ export function BuffPicker({ onPick, placeholder, filter, custom, forEnemy }: {
       })),
     [custom],
   );
-  return <SearchSelect options={options} extraOptions={extraOptions} placeholder={placeholder ?? 'Add a buff or debuff… (e.g. stormblade, tower, feint), or type any name'} onSelect={onPick} />;
+  return <SearchSelect options={options} leadOptions={leadOptions} extraOptions={extraOptions} placeholder={placeholder ?? 'Add a buff or debuff… (e.g. stormblade, tower, feint), or type any name'} onSelect={(d, o) => onPick(d, o.key.startsWith('deck:'))} />;
 }
 
 export function BuffSearch() {
   const { state, dispatch } = useStore();
   const [side, setSide] = useState<'auto' | 'you' | 'enemy'>('auto');
-  const add = (def: BuffDef, source: SourceId = 'deck') => dispatch({ type: 'addBuff', buff: makeBuff(def, source, state.settings), side: side === 'auto' ? undefined : side });
+  const lead = useDeckLead<BuffDef>('buff', (c) => c.buff, (c) => <BuffOptionRow def={c.buff!} />);
+  const add = (def: BuffDef, fromDeck?: boolean) => {
+    // A copy from the deck in use: a Treasure Card once the main deck has none left.
+    const d = fromDeck ? state.decks.find((x) => x.id === state.deckInUse) : undefined;
+    const source: SourceId = d && pileFor(d, state.battle.deckUsed, 'buff:' + def.id) === 'tc' ? 'tc' : 'deck';
+    dispatch({ type: 'addBuff', buff: makeBuff(def, source, state.settings), side: side === 'auto' ? undefined : side, fromDeck });
+  };
   return (
-    <>
-    <DeckStrip buffs={(def, tc) => add(def, tc ? 'tc' : 'deck')} />
     <div className="row gap buff-search">
-      <div className="grow"><BuffPicker onPick={(def) => add(def)} /></div>
+      <div className="grow"><BuffPicker onPick={add} leadOptions={lead} /></div>
       {state.settings.showAdvanced && (
         <select value={side} onChange={(e) => setSide(e.target.value as typeof side)} title="Which bubble the buff goes on">
           <option value="auto">Auto side</option>
@@ -115,7 +123,6 @@ export function BuffSearch() {
         </select>
       )}
     </div>
-    </>
   );
 }
 

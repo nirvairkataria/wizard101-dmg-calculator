@@ -1,5 +1,7 @@
 import type { School } from './types';
 
+export type Pile = 'main' | 'tc';
+
 /** A card in a loadout. Cards that aren't in the spell list carry their own name, school and pips. */
 export interface DeckCard {
   /** 'spell:<id>', 'buff:<id>' or 'custom:<random>'. */
@@ -102,4 +104,32 @@ export function fromShareCode(code: string): DeckLoadout | null {
   } catch {
     return null;
   }
+}
+
+/** Copies used this fight, keyed by usedKey(pile, card key). Kept in the battle, so Undo and New fight handle it. */
+export type DeckUsed = Record<string, number>;
+
+export const usedKey = (pile: Pile, key: string) => `${pile}|${key}`;
+
+/** Copies of a card still in a pile this fight. */
+export function copiesLeft(d: DeckLoadout, used: DeckUsed | undefined, pile: Pile, key: string): number {
+  const have = d[pile].find((c) => c.key === key)?.count ?? 0;
+  return Math.max(0, have - (used?.[usedKey(pile, key)] ?? 0));
+}
+
+/** Which pile a cast of this card comes out of: the main deck while it has copies, then the Treasure Cards. */
+export function pileFor(d: DeckLoadout, used: DeckUsed | undefined, key: string): Pile | null {
+  if (copiesLeft(d, used, 'main', key) > 0) return 'main';
+  if (copiesLeft(d, used, 'tc', key) > 0) return 'tc';
+  return null;
+}
+
+/** Use n copies (negative gives them back), never below none used or above what the pile holds. */
+export function spend(d: DeckLoadout, used: DeckUsed | undefined, pile: Pile, key: string, n = 1): DeckUsed {
+  const have = d[pile].find((c) => c.key === key)?.count ?? 0;
+  const k = usedKey(pile, key);
+  const next = Math.min(have, Math.max(0, (used?.[k] ?? 0) + n));
+  const out = { ...(used ?? {}) };
+  if (next) out[k] = next; else delete out[k];
+  return out;
 }

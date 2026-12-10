@@ -1,47 +1,17 @@
 import { useMemo, useState } from 'react';
 import { cardCatalog, cardOf, sortCards, type CardInfo, type CardSchool } from '../data/cards';
 import { CAST_SCHOOL_COLOR, SCHOOL_INFO } from '../data/schools';
-import { addCard, checkDeck, fromShareCode, newLoadout, toShareCode, total, type DeckCard, type DeckLoadout } from '../engine/deck';
+import { addCard, checkDeck, copiesLeft, fromShareCode, newLoadout, toShareCode, total, type DeckCard, type DeckLoadout, type Pile } from '../engine/deck';
 import { makeBuff } from '../engine/defaults';
 import type { School } from '../engine/types';
 import { useStore } from '../state/store';
 import { draftFromSpell } from './SpellPanel';
-import { Icon } from './Icon';
+import { CardFace, schoolLabel } from './CardFace';
+import { LiveToggle } from './DeckInUse';
 import { SearchSelect, type Option } from './SearchSelect';
 import { Num, SchoolIcon, SchoolSelect } from './common';
 
-type Pile = 'main' | 'tc';
 
-const schoolLabel = (s: CardSchool) => (s in SCHOOL_INFO ? SCHOOL_INFO[s as School].label : s === 'astral' ? 'Star' : 'Shadow');
-const iconFor = (s: CardSchool) => (s === 'astral' ? 'star' : s);
-
-/** A card drawn from its data: school colours and icon, pip cost, name, type and numbers. */
-export function CardFace({ card, count, over, tc, onAdd, onRemove, onUse }: {
-  card: CardInfo; count?: number; over?: boolean; tc?: boolean; onAdd?: () => void; onRemove?: () => void; onUse?: () => void;
-}) {
-  return (
-    <div className={'w-card' + (over ? ' over' : '') + (tc ? ' tc' : '') + (card.missing ? ' missing' : '')} style={{ ['--c' as string]: CAST_SCHOOL_COLOR[card.school] }}>
-      <div className="w-card-top">
-        <span className="w-pips" title={card.pips === null ? 'Pip cost not in the list' : `${card.pips} pips`}>{card.pips ?? '·'}</span>
-        <span className="w-name" title={card.name}>{card.name}</span>
-      </div>
-      <div className="w-art">
-        <span className="w-art-icon"><Icon name={iconFor(card.school)} size={32} title={schoolLabel(card.school)} /></span>
-        {card.typeIcon && <><span className="w-art-sep" /><span className="w-art-icon"><Icon name={card.typeIcon} size={32} title={card.type} /></span></>}
-      </div>
-      <div className="w-type">{card.type}{tc && ' · TC'}</div>
-      <div className="w-text">{card.lines.map((l, i) => <div key={i}>{l}</div>)}</div>
-      {count !== undefined && (
-        <div className="w-count">
-          <button className="mini" onClick={onRemove} aria-label={`Remove a ${card.name}`}>−</button>
-          <b className={over ? 'warn' : ''}>×{count}</b>
-          <button className="mini" onClick={onAdd} aria-label={`Add a ${card.name}`}>+</button>
-          {onUse && <button className="mini use" onClick={onUse} title="Load it in the damage calculator">Use</button>}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function Bars({ rows }: { rows: { label: React.ReactNode; n: number; color?: string }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
@@ -140,12 +110,15 @@ export function DeckPage({ onUse }: { onUse: () => void }) {
     );
   }
 
+  const inUse = state.deckInUse === deck.id;
+  // Live view: copies left this fight; the buttons use and give back copies instead of editing the deck.
+  const live = inUse && state.deckLive;
   const check = checkDeck(deck, (c) => info(c).school, (c) => info(c).name);
   const pick = (c: CardInfo, to: Pile = pile) => save({ ...deck, [to]: addCard(deck[to], { key: c.key, ...(c.custom && !c.spell ? { name: c.name, school: c.school, pips: c.pips } : {}) }) });
   const bump = (to: Pile, c: DeckCard, n: number) => save({ ...deck, [to]: addCard(deck[to], c, n) });
   const use = (c: CardInfo, to: Pile) => {
     if (c.spell) dispatch({ type: 'draft', draft: draftFromSpell(c.spell) });
-    else if (c.buff) dispatch({ type: 'addBuff', buff: makeBuff(c.buff, to === 'tc' ? 'tc' : 'deck', state.settings) });
+    else if (c.buff) dispatch({ type: 'addBuff', buff: makeBuff(c.buff, to === 'tc' ? 'tc' : 'deck', state.settings), fromDeck: inUse });
     else return;
     onUse();
   };
@@ -166,7 +139,7 @@ export function DeckPage({ onUse }: { onUse: () => void }) {
       <div className="pile">
         <div className="pile-head">
           <h3>{to === 'main' ? 'Main deck' : 'Treasure Cards'}</h3>
-          <span className={'pile-count' + (n > max ? ' warn' : '')}>{n} / {max}</span>
+          <span className={'pile-count' + (n > max ? ' warn' : '')}>{live ? `${deck[to].reduce((sum, x) => sum + copiesLeft(deck, state.battle.deckUsed, to, x.key), 0)} left of ` : ''}{n} / {max}</span>
           <span className="pile-meter"><span style={{ width: `${Math.min(100, (n / Math.max(1, max)) * 100)}%` }} className={n > max ? 'warn' : ''} /></span>
           {list.length > 0 && <button className="ghost small" onClick={() => confirm(`Empty the ${to === 'main' ? 'main deck' : 'Treasure Cards'}?`) && save({ ...deck, [to]: [] })}>Empty</button>}
         </div>
@@ -174,7 +147,10 @@ export function DeckPage({ onUse }: { onUse: () => void }) {
           <div className="card-grid">
             {list.map(({ i, c }) => (
               <CardFace key={c.key} card={i} count={c.count} tc={to === 'tc'} over={to === 'main' && check.over.has(c.key)}
-                onAdd={() => bump(to, c, 1)} onRemove={() => bump(to, c, -1)} onUse={i.spell || i.buff ? () => use(i, to) : undefined} />
+                left={live ? copiesLeft(deck, state.battle.deckUsed, to, c.key) : undefined}
+                onAdd={() => (live ? dispatch({ type: 'spendCard', pile: to, key: c.key, n: -1 }) : bump(to, c, 1))}
+                onRemove={() => (live ? dispatch({ type: 'spendCard', pile: to, key: c.key, n: 1 }) : bump(to, c, -1))}
+                onUse={i.spell || i.buff ? () => use(i, to) : undefined} />
             ))}
           </div>
         )}
@@ -211,6 +187,8 @@ export function DeckPage({ onUse }: { onUse: () => void }) {
             <div className="card-head">
               <input className="deck-name" value={deck.name} aria-label="Loadout name" onChange={(e) => save({ ...deck, name: e.target.value })} />
               <div className="row gap">
+                <button className={inUse ? 'in-use' : ''} onClick={() => dispatch({ type: 'deckInUse', id: inUse ? null : deck.id })} title="The deck you're fighting with: shown under the calculator and listed first in its searches">{inUse ? '✓ In use' : 'Use in calculator'}</button>
+                {inUse && <LiveToggle />}
                 <button className="ghost" onClick={() => create({ ...deck, id: newLoadout(deck.school).id, name: deck.name + ' (copy)' })}>Duplicate</button>
                 <button className="ghost" onClick={() => setShareOpen(shareOpen === 'copy' ? null : 'copy')}>Share code</button>
                 <button className="ghost danger" onClick={() => confirm(`Delete the loadout "${deck.name}"?`) && dispatch({ type: 'deleteDeck', id: deck.id })}>Delete</button>
@@ -226,6 +204,7 @@ export function DeckPage({ onUse }: { onUse: () => void }) {
               <label className="field inline" title="Treasure Card side deck"><span>Treasure Cards</span><Num value={deck.limits.tcSlots} min={0} width={56} onChange={(tcSlots) => save({ ...deck, limits: { ...deck.limits, tcSlots } })} /></label>
             </div>
             <p className="hint">Copy the numbers from your deck's tooltip in game. Spells of your school use the school copy limit; every other spell uses Max copies.</p>
+            {live && <p className="hint live-note">Live: showing the copies left this fight. − marks a copy used, + gives one back. Turn Live off to edit the deck itself.</p>}
             {check.problems.length > 0 && <ul className="deck-problems">{check.problems.map((p, i) => <li key={i}>⚠ {p}</li>)}</ul>}
 
             <div className="deck-add">

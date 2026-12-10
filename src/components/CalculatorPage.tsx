@@ -14,8 +14,9 @@ import { ConfirmDamage, type CastSet } from './ConfirmDamage';
 const totals = (r: CastSet): [number, number, number] => [r.lo.instantDamage, r.avg.instantDamage, r.hi.instantDamage];
 import { CombatLog, RoundBar } from './Tracker';
 import { Reconcile } from './Reconcile';
+import { DeckInUsePanel } from './DeckInUse';
 
-export function CalculatorPage() {
+export function CalculatorPage({ onDecks }: { onDecks?: () => void }) {
   const { state, dispatch } = useStore();
   const ctx = ctxOf(state);
   const input = state.draft ? draftToInput(state.draft) : null;
@@ -97,6 +98,7 @@ export function CalculatorPage() {
           <CombatLog />
         </div>
       </div>
+      <DeckInUsePanel onEdit={onDecks} />
     </div>
   );
 }
