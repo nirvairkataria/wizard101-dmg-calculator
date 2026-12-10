@@ -25,7 +25,10 @@ export function CardFace({ card, count, over, tc, onAdd, onRemove, onUse }: {
         <span className="w-pips" title={card.pips === null ? 'Pip cost not in the list' : `${card.pips} pips`}>{card.pips ?? '·'}</span>
         <span className="w-name" title={card.name}>{card.name}</span>
       </div>
-      <div className="w-art"><Icon name={iconFor(card.school)} size={34} title={schoolLabel(card.school)} /></div>
+      <div className="w-art">
+        <span className="w-art-icon"><Icon name={iconFor(card.school)} size={32} title={schoolLabel(card.school)} /></span>
+        {card.typeIcon && <><span className="w-art-sep" /><span className="w-art-icon"><Icon name={card.typeIcon} size={32} title={card.type} /></span></>}
+      </div>
       <div className="w-type">{card.type}{tc && ' · TC'}</div>
       <div className="w-text">{card.lines.map((l, i) => <div key={i}>{l}</div>)}</div>
       {count !== undefined && (

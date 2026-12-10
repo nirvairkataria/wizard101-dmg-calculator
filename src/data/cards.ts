@@ -1,5 +1,6 @@
 import type { BuffDef, School, SpellDef } from '../engine/types';
 import type { DeckCard } from '../engine/deck';
+import type { IconKey } from './icons';
 import { BUFFS, CATEGORY_LABEL } from './buffs';
 import { SCHOOL_INFO } from './schools';
 import { SPELLS } from './spells';
@@ -14,6 +15,8 @@ export interface CardInfo {
   /** Unknown for buffs (the list has no pip costs). */
   pips: number | 'X' | null;
   type: string;
+  /** Icon for the kind of card (damage, heal, blade, trap, aura ...). */
+  typeIcon?: IconKey;
   /** Short text for the card face, e.g. "405–465 Storm", "+35% Storm damage". */
   lines: string[];
   spell?: SpellDef;
@@ -46,6 +49,11 @@ function spellType(sp: SpellDef): string {
   return sp.aoe ? 'Damage · AoE' : 'Damage';
 }
 
+function spellIcon(sp: SpellDef): IconKey {
+  if (!sp.hits.length && !sp.dot) return sp.heal || !sp.hot ? 'heal' : 'hot';
+  return !sp.hits.length && sp.dot ? 'dot' : 'damage';
+}
+
 function buffLines(b: BuffDef): string[] {
   const v = b.flat ? `${b.value}` : `${b.value > 0 ? '+' : ''}${b.value}%`;
   const what = b.affects === 'all' ? '' : b.affects.map(label).join('/') + ' ';
@@ -66,6 +74,7 @@ export function spellCard(sp: SpellDef): CardInfo {
     school: sp.school,
     pips: sp.pips,
     type: spellType(sp),
+    typeIcon: spellIcon(sp),
     lines: spellLines(sp),
     spell: sp,
     custom: sp.custom,
@@ -73,7 +82,7 @@ export function spellCard(sp: SpellDef): CardInfo {
 }
 
 export function buffCard(b: BuffDef): CardInfo {
-  return { key: 'buff:' + b.id, name: b.name, school: b.castSchool, pips: null, type: CATEGORY_LABEL[b.category], lines: buffLines(b), buff: b };
+  return { key: 'buff:' + b.id, name: b.name, school: b.castSchool, pips: null, type: CATEGORY_LABEL[b.category], typeIcon: b.category, lines: buffLines(b), buff: b };
 }
 
 /** Placeholder buffs in the buff list that aren't real cards. */
