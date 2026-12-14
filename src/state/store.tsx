@@ -2,7 +2,10 @@ import { createContext, useContext, useEffect, useReducer, type Dispatch, type R
 import { addManualEffect, applyReconcile, damageOn, emptyBattle, newUid, nextRound, refocus, removeEffect, removeFoeFromBattle, setCastDamage, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
 import { defaultEnemy, defaultPlayer, defaultSettings } from '../engine/defaults';
 import { effectSide } from '../engine/gambit';
-import { pileFor, spend, type DeckLoadout, type Pile } from '../engine/deck';
+import { copiesLeft, pileFor, spend, usedKey, type DeckLoadout, type Pile } from '../engine/deck';
+import { HAND_SIZE } from '../engine/draws';
+import { SPELLS } from '../data/spells';
+import { BUFF_BY_ID } from '../data/buffs';
 import type { BuffInstance, BuffPreset, EnemyStats, Foe, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef } from '../engine/types';
 
 /** Editable copy of the selected spell (all numbers can be overridden by the user). */
@@ -52,6 +55,8 @@ export interface AppState {
   deckInUse: string | null;
   /** Show copies left this fight instead of the whole deck. */
   deckLive: boolean;
+  /** Show the draw statistics. */
+  deckStats: boolean;
 }
 
 export type Action =
@@ -93,7 +98,13 @@ export type Action =
   | { type: 'deckLive'; on: boolean }
   /** Use (or give back, n < 0) copies of a card in the deck in use. */
   | { type: 'spendCard'; pile: Pile; key: string; n: number }
-  | { type: 'refillDeck' };
+  | { type: 'refillDeck' }
+  /** Live draw tracking: cards drawn into your hand (n < 0 takes them back out). */
+  | { type: 'deckDraw'; pile: Pile; key: string; n: number }
+  /** A card leaves your hand: cast or discarded (used up), or a fizzled Treasure Card (back to the side deck). */
+  | { type: 'deckPlay'; pile: Pile; key: string; how: 'cast' | 'discard' | 'fizzle' }
+  | { type: 'clearHand' }
+  | { type: 'deckStats'; on: boolean };
 
 const KEY = 'w101-dmg-calc:v1';
 /** Bump when a default changes in a way saved settings should pick up. */
@@ -110,7 +121,7 @@ export function load(): AppState {
   const first = newFoe();
   const base: AppState = {
     player: defaultPlayer(), foes: [first], aoeSkip: [], settings: defaultSettings(), battle: { ...emptyBattle(), focus: first.uid },
-    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false,
+    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false, deckStats: true,
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -143,8 +154,29 @@ export const deckInUse = (s: Pick<AppState, 'decks' | 'deckInUse'>): DeckLoadout
 function spendFromDeck(s: AppState, battle: BattleState, key: string | null | undefined): BattleState {
   const d = deckInUse(s);
   if (!d || !key) return battle;
-  const pile = pileFor(d, battle.deckUsed, key);
-  return pile ? { ...battle, deckUsed: spend(d, battle.deckUsed, pile, key) } : battle;
+  // A copy you marked as in your hand is the one cast; otherwise main deck first, then Treasure Cards.
+  const inHand = (['main', 'tc'] as const).find((p) => (battle.deckHand?.[usedKey(p, key)] ?? 0) > 0);
+  const pile = inHand ?? pileFor(d, battle.deckUsed, key);
+  if (!pile) return battle;
+  return { ...battle, deckUsed: spend(d, battle.deckUsed, pile, key), deckHand: inHand ? bump(battle.deckHand, usedKey(pile, key), -1) : battle.deckHand };
+}
+
+const copiesLeftIn = (d: DeckLoadout, b: BattleState, pile: Pile, key: string) => copiesLeft(d, b.deckUsed, pile, key);
+
+/** A deck card's name for the log. */
+function cardName(s: AppState, key: string): string {
+  const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+  if (kind === 'spell') return [...s.customSpells, ...SPELLS].find((x) => x.id === id)?.name ?? id;
+  if (kind === 'buff') return BUFF_BY_ID[id]?.name ?? id;
+  return deckInUse(s)?.main.concat(deckInUse(s)!.tc).find((c) => c.key === key)?.name ?? id;
+}
+
+/** Change a count in a key → number map, dropping zeros. */
+function bump(m: Record<string, number> | undefined, k: string, n: number, max = Infinity): Record<string, number> {
+  const out = { ...(m ?? {}) };
+  const v = Math.min(max, Math.max(0, (out[k] ?? 0) + n));
+  if (v) out[k] = v; else delete out[k];
+  return out;
 }
 
 /** The enemy being edited in the Target panel and hit by single-target spells. */
@@ -314,7 +346,39 @@ function reduce(s: AppState, a: Action): AppState {
       const d = deckInUse(s);
       return d ? withSnapshot(s, { ...b, deckUsed: spend(d, b.deckUsed, a.pile, a.key, a.n) }) : s;
     }
-    case 'refillDeck': return withSnapshot(s, { ...b, deckUsed: {} });
+    case 'refillDeck': return withSnapshot(s, { ...b, deckUsed: {}, deckHand: {} });
+    case 'deckDraw': {
+      const d = deckInUse(s);
+      if (!d) return s;
+      const k = usedKey(a.pile, a.key);
+      const have = d[a.pile].find((c) => c.key === a.key)?.count ?? 0;
+      const handTotal = Object.values(b.deckHand ?? {}).reduce((n, x) => n + x, 0);
+      // Only unseen copies can be drawn, and the hand holds 7.
+      const room = a.n > 0 ? Math.min(have - (b.deckUsed?.[k] ?? 0) - (b.deckHand?.[k] ?? 0), HAND_SIZE - handTotal) : a.n;
+      const n = a.n > 0 ? Math.min(a.n, room) : a.n;
+      return n ? withSnapshot(s, { ...b, deckHand: bump(b.deckHand, k, n) }) : s;
+    }
+    case 'deckPlay': {
+      const d = deckInUse(s);
+      if (!d) return s;
+      const k = usedKey(a.pile, a.key);
+      const name = cardName(s, a.key);
+      const fromHand = (b.deckHand?.[k] ?? 0) > 0;
+      // A fizzled Treasure Card goes back to the side deck; anything else is used up.
+      if (a.how === 'fizzle' && a.pile === 'tc') {
+        return fromHand ? withSnapshot(s, { ...b, deckHand: bump(b.deckHand, k, -1), log: [...b.log, { round: b.round, text: `${name} fizzled and went back to the Treasure Cards` }] }) : s;
+      }
+      if (copiesLeftIn(d, b, a.pile, a.key) <= 0 && !fromHand) return s;
+      const verb = a.how === 'discard' ? 'Discarded' : a.how === 'fizzle' ? 'Fizzled (used up)' : 'Cast';
+      return withSnapshot(s, {
+        ...b,
+        deckUsed: spend(d, b.deckUsed, a.pile, a.key),
+        deckHand: fromHand ? bump(b.deckHand, k, -1) : b.deckHand,
+        log: [...b.log, { round: b.round, text: `${verb} ${name}${a.pile === 'tc' ? ' (TC)' : ''} from your deck` }],
+      });
+    }
+    case 'clearHand': return withSnapshot(s, { ...b, deckHand: {} });
+    case 'deckStats': return { ...s, deckStats: a.on };
     case 'savePreset': return { ...s, buffPresets: [...s.buffPresets.filter((x) => x.id !== a.preset.id), a.preset].sort((x, y) => x.name.localeCompare(y.name)) };
     case 'deletePreset': return { ...s, buffPresets: s.buffPresets.filter((x) => x.id !== a.id) };
     case 'applyPreset': return withSnapshot(s, applyPreset(b, a.preset, a.replace));

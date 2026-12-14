@@ -5,6 +5,7 @@ import { makeBuff } from '../engine/defaults';
 import { deckInUse, useStore } from '../state/store';
 import type { Option } from './SearchSelect';
 import { CardFace } from './CardFace';
+import { DeckStats } from './DeckStats';
 import { draftFromSpell } from './SpellPanel';
 
 /** The deck in use, its cards, and the copies left this fight. */
@@ -103,7 +104,7 @@ export function DeckInUsePanel({ onEdit }: { onEdit?: () => void }) {
           </p>
           {pileView('main')}
           {pileView('tc')}
-          {!deck.main.length && !deck.tc.length && <p className="empty">This loadout has no cards yet.</p>}
+          {!deck.main.length && !deck.tc.length ? <p className="empty">This loadout has no cards yet.</p> : <DeckStats deck={deck} live={live} />}
         </>
       )}
     </section>

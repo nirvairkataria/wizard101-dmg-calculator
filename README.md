@@ -58,6 +58,12 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   **Live** shows the copies left this fight: casting one of its spells, or adding one of its buffs from the
   deck, uses a copy (main deck first, then Treasure Cards). Undo gives it back, New fight refills it, and
   − / + corrects a count. The saved loadout itself never changes.
+* **Draw odds** (hideable, in the Deck builder and under the calculator): the chance of each card, or each
+  card type, in the opening hand (7 random cards from the main deck), expected copies, and each Treasure
+  Card Draw (one random card from the side deck; it needs a free hand slot). In Live mode, mark cards
+  drawn into your hand and then cast, discarded or fizzled (a fizzled Treasure Card goes back to the side
+  deck), and the odds for the next refill follow the cards you haven't seen. These draw rules come from
+  player research, not from KingsIsle.
 
 See [`docs/MECHANICS.md`](docs/MECHANICS.md) for the rules the calculator uses and how confident we are in each.
 

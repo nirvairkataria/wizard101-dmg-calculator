@@ -436,3 +436,27 @@ tr.removing td { opacity: .6; }
 .live-toggle input { margin: 0; }
 button.in-use { border-color: #4fbf5b; color: #7fe08a; background: rgba(79,191,91,.12); }
 .live-note { color: #7fe08a; }
+
+/* Draw odds */
+.deck-stats { margin-top: 10px; }
+.deck-stats-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.link-btn { background: transparent; border: 0; padding: 2px 0; color: var(--gold); font-size: 16px; font-weight: 700; }
+.small-field { font-size: 12px; }
+.pile-stats { margin-top: 10px; }
+.pile-stats h4 { margin: 0 0 4px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.pile-stats h4 .hint { margin: 0; }
+.odds-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.odds-table th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.odds-table th select { font-size: 11px; padding: 0 2px; }
+.odds-table td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,.04); white-space: nowrap; }
+.odds-table tr.gone { opacity: .4; }
+.odds-name { display: inline-flex; align-items: center; gap: 4px; }
+.chance { display: inline-flex; align-items: center; gap: 6px; }
+.chance-bar { width: 70px; height: 6px; background: var(--panel-2); border-radius: 3px; overflow: hidden; }
+.chance-bar > span { display: block; height: 100%; background: var(--gold); }
+.chance b { min-width: 40px; }
+.hand-cell { display: flex; align-items: center; gap: 4px; }
+.hand-cell b { min-width: 14px; text-align: center; }
+.play-cell { display: flex; gap: 4px; }
+.mini:disabled { opacity: .35; cursor: default; }
+.small-seg button { font-size: 12px; padding: 2px 10px; }

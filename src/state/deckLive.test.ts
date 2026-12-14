@@ -78,3 +78,33 @@ describe('live deck counts', () => {
     expect(s.battle.deckUsed).toEqual({});
   });
 });
+
+describe('live hand tracking', () => {
+  it('draw, cast from the calculator, discard and a fizzled Treasure Card', () => {
+    let s = start();
+    s = reducer(s, { type: 'deckDraw', pile: 'main', key: 'spell:tempest', n: 1 });
+    s = reducer(s, { type: 'deckDraw', pile: 'tc', key: 'spell:tempest', n: 1 });
+    expect(s.battle.deckHand).toEqual({ 'main|spell:tempest': 1, 'tc|spell:tempest': 1 });
+    // Casting takes the copy in your hand (main deck first).
+    s = cast(s);
+    expect(s.battle.deckHand).toEqual({ 'tc|spell:tempest': 1 });
+    expect(left(s, 'main', 'spell:tempest')).toBe(1);
+    // A fizzled Treasure Card goes back to the side deck.
+    s = reducer(s, { type: 'deckPlay', pile: 'tc', key: 'spell:tempest', how: 'fizzle' });
+    expect(s.battle.deckHand).toEqual({});
+    expect(left(s, 'tc', 'spell:tempest')).toBe(1);
+    // Discarding a card you didn't mark as drawn still uses it up.
+    s = reducer(s, { type: 'deckPlay', pile: 'main', key: 'buff:stormblade', how: 'discard' });
+    expect(left(s, 'main', 'buff:stormblade')).toBe(0);
+    expect(s.battle.log.at(-1)!.text).toBe('Discarded Stormblade from your deck');
+  });
+
+  it("can't draw more copies than are left, or past 7 in hand", () => {
+    let s = start();
+    s = reducer(s, { type: 'deckDraw', pile: 'main', key: 'spell:tempest', n: 5 });
+    expect(s.battle.deckHand).toEqual({ 'main|spell:tempest': 2 });
+    s = reducer(s, { type: 'deckPlay', pile: 'main', key: 'buff:stormblade', how: 'cast' });
+    s = reducer(s, { type: 'deckPlay', pile: 'main', key: 'buff:stormblade', how: 'cast' });
+    expect(left(s, 'main', 'buff:stormblade')).toBe(0);
+  });
+});

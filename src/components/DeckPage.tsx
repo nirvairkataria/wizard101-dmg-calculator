@@ -8,6 +8,7 @@ import { useStore } from '../state/store';
 import { draftFromSpell } from './SpellPanel';
 import { CardFace, schoolLabel } from './CardFace';
 import { LiveToggle } from './DeckInUse';
+import { DeckStats } from './DeckStats';
 import { SearchSelect, type Option } from './SearchSelect';
 import { Num, SchoolIcon, SchoolSelect } from './common';
 
@@ -221,6 +222,7 @@ export function DeckPage({ onUse }: { onUse: () => void }) {
 
             <label className="field notes"><span>Notes</span><input value={deck.notes ?? ''} placeholder="e.g. for Darkmoor, gear set, strategy" onChange={(e) => save({ ...deck, notes: e.target.value || undefined })} /></label>
           </section>
+          {(deck.main.length > 0 || deck.tc.length > 0) && <section className="card"><DeckStats deck={deck} live={live} /></section>}
           <Summary deck={deck} info={info} />
         </div>
       </div>

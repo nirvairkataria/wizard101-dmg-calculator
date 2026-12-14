@@ -67,6 +67,8 @@ export interface BattleState {
   foeDamage?: Record<string, number>;
   /** Deck cards used this fight (see engine/deck.ts usedKey). */
   deckUsed?: Record<string, number>;
+  /** Deck cards in your hand right now, when you track it (same keys as deckUsed). */
+  deckHand?: Record<string, number>;
 }
 
 /** An enemy's bubble: its wards (traps, shields, absorbs) and its aura. */
