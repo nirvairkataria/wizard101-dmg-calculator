@@ -1,6 +1,8 @@
 import type { School } from './types';
 
-export type Pile = 'main' | 'tc';
+/** main: your deck. item: cards your gear, wand, jewels, mount and pet add (shuffled in with the main deck). tc: Treasure Cards. */
+export type Pile = 'main' | 'item' | 'tc';
+export const PILES: readonly Pile[] = ['main', 'item', 'tc'];
 
 /** A card in a loadout. Cards that aren't in the spell list carry their own name, school and pips. */
 export interface DeckCard {
@@ -31,6 +33,8 @@ export interface DeckLoadout {
   school: School;
   limits: DeckLimits;
   main: DeckCard[];
+  /** Item cards from your gear: drawn with the main deck, not counted in its size or copy limits. */
+  item: DeckCard[];
   tc: DeckCard[];
   notes?: string;
 }
@@ -43,8 +47,15 @@ export const newLoadout = (school: School, name = 'New loadout'): DeckLoadout =>
   school,
   limits: defaultLimits(),
   main: [],
+  item: [],
   tc: [],
 });
+
+/** Every card of a loadout, all piles. */
+export const allCards = (d: DeckLoadout) => [...d.main, ...d.item, ...d.tc];
+
+/** Older saves have no item cards. */
+export const fixLoadout = (d: DeckLoadout): DeckLoadout => (Array.isArray(d.item) ? d : { ...d, item: [] });
 
 export const total = (cards: DeckCard[]) => cards.reduce((n, c) => n + c.count, 0);
 
@@ -98,6 +109,7 @@ export function fromShareCode(code: string): DeckLoadout | null {
       ...newLoadout(o.school ?? 'fire', o.name),
       limits: { ...defaultLimits(), ...o.limits },
       main: o.main.filter(ok),
+      item: Array.isArray(o.item) ? o.item.filter(ok) : [],
       tc: Array.isArray(o.tc) ? o.tc.filter(ok) : [],
       notes: typeof o.notes === 'string' ? o.notes : undefined,
     };
@@ -117,11 +129,9 @@ export function copiesLeft(d: DeckLoadout, used: DeckUsed | undefined, pile: Pil
   return Math.max(0, have - (used?.[usedKey(pile, key)] ?? 0));
 }
 
-/** Which pile a cast of this card comes out of: the main deck while it has copies, then the Treasure Cards. */
+/** Which pile a cast of this card comes out of: the main deck while it has copies, then item cards, then Treasure Cards. */
 export function pileFor(d: DeckLoadout, used: DeckUsed | undefined, key: string): Pile | null {
-  if (copiesLeft(d, used, 'main', key) > 0) return 'main';
-  if (copiesLeft(d, used, 'tc', key) > 0) return 'tc';
-  return null;
+  return PILES.find((p) => copiesLeft(d, used, p, key) > 0) ?? null;
 }
 
 /** Use n copies (negative gives them back), never below none used or above what the pile holds. */

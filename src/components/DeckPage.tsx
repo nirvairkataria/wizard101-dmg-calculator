@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { cardCatalog, cardOf, sortCards, type CardInfo, type CardSchool } from '../data/cards';
 import { CAST_SCHOOL_COLOR, SCHOOL_INFO } from '../data/schools';
-import { addCard, checkDeck, copiesLeft, fromShareCode, newLoadout, toShareCode, total, type DeckCard, type DeckLoadout, type Pile } from '../engine/deck';
+import { addCard, allCards, checkDeck, copiesLeft, fromShareCode, newLoadout, toShareCode, total, type DeckCard, type DeckLoadout, type Pile } from '../engine/deck';
 import { makeBuff } from '../engine/defaults';
 import type { School } from '../engine/types';
 import { useStore } from '../state/store';
@@ -13,6 +13,8 @@ import { SearchSelect, type Option } from './SearchSelect';
 import { Num, SchoolIcon, SchoolSelect } from './common';
 
 
+
+const PILE_LABEL: Record<Pile, string> = { main: 'Main deck', item: 'Item cards', tc: 'Treasure Cards' };
 
 function Bars({ rows }: { rows: { label: React.ReactNode; n: number; color?: string }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
@@ -119,7 +121,7 @@ export function DeckPage({ onUse }: { onUse: () => void }) {
   const bump = (to: Pile, c: DeckCard, n: number) => save({ ...deck, [to]: addCard(deck[to], c, n) });
   const use = (c: CardInfo, to: Pile) => {
     if (c.spell) dispatch({ type: 'draft', draft: draftFromSpell(c.spell) });
-    else if (c.buff) dispatch({ type: 'addBuff', buff: makeBuff(c.buff, to === 'tc' ? 'tc' : 'deck', state.settings), fromDeck: inUse });
+    else if (c.buff) dispatch({ type: 'addBuff', buff: makeBuff(c.buff, to === 'main' ? 'deck' : to, state.settings), fromDeck: inUse });
     else return;
     onUse();
   };
@@ -135,19 +137,26 @@ export function DeckPage({ onUse }: { onUse: () => void }) {
   const pileView = (to: Pile) => {
     const list = sortCards(deck[to].map(info), deck.school).map((i) => ({ i, c: deck[to].find((x) => x.key === i.key)! }));
     const n = total(deck[to]);
-    const max = to === 'main' ? deck.limits.size : deck.limits.tcSlots;
+    // Item cards come with your gear: no deck limit applies to them.
+    const max = to === 'main' ? deck.limits.size : to === 'tc' ? deck.limits.tcSlots : null;
+    const leftN = deck[to].reduce((sum, x) => sum + copiesLeft(deck, state.battle.deckUsed, to, x.key), 0);
+    const empty = {
+      main: 'No cards yet. Search above to add some.',
+      item: 'No item cards. Add the cards your gear, wand, jewels, mount and pet give you (switch "Add to" to Item cards): they\u2019re shuffled into your main deck in battle, so they change the draw odds.',
+      tc: 'No Treasure Cards. Switch "Add to" to Treasure Cards to add some.',
+    }[to];
     return (
       <div className="pile">
         <div className="pile-head">
-          <h3>{to === 'main' ? 'Main deck' : 'Treasure Cards'}</h3>
-          <span className={'pile-count' + (n > max ? ' warn' : '')}>{live ? `${deck[to].reduce((sum, x) => sum + copiesLeft(deck, state.battle.deckUsed, to, x.key), 0)} left of ` : ''}{n} / {max}</span>
-          <span className="pile-meter"><span style={{ width: `${Math.min(100, (n / Math.max(1, max)) * 100)}%` }} className={n > max ? 'warn' : ''} /></span>
-          {list.length > 0 && <button className="ghost small" onClick={() => confirm(`Empty the ${to === 'main' ? 'main deck' : 'Treasure Cards'}?`) && save({ ...deck, [to]: [] })}>Empty</button>}
+          <h3>{PILE_LABEL[to]}{to === 'item' && <span className="hint"> from your gear, drawn with the main deck</span>}</h3>
+          <span className={'pile-count' + (max !== null && n > max ? ' warn' : '')}>{live ? `${leftN} left of ` : ''}{n}{max !== null ? ` / ${max}` : ''}</span>
+          {max !== null && <span className="pile-meter"><span style={{ width: `${Math.min(100, (n / Math.max(1, max)) * 100)}%` }} className={n > max ? 'warn' : ''} /></span>}
+          {list.length > 0 && <button className="ghost small" onClick={() => confirm(`Empty the ${PILE_LABEL[to].toLowerCase()}?`) && save({ ...deck, [to]: [] })}>Empty</button>}
         </div>
-        {list.length === 0 ? <p className="empty">{to === 'main' ? 'No cards yet. Search above to add some.' : 'No Treasure Cards. Switch "Add to" to Treasure Cards to add some.'}</p> : (
+        {list.length === 0 ? <p className="empty">{empty}</p> : (
           <div className="card-grid">
             {list.map(({ i, c }) => (
-              <CardFace key={c.key} card={i} count={c.count} tc={to === 'tc'} over={to === 'main' && check.over.has(c.key)}
+              <CardFace key={c.key} card={i} count={c.count} pile={to} over={to === 'main' && check.over.has(c.key)}
                 left={live ? copiesLeft(deck, state.battle.deckUsed, to, c.key) : undefined}
                 onAdd={() => (live ? dispatch({ type: 'spendCard', pile: to, key: c.key, n: -1 }) : bump(to, c, 1))}
                 onRemove={() => (live ? dispatch({ type: 'spendCard', pile: to, key: c.key, n: 1 }) : bump(to, c, -1))}
@@ -211,18 +220,20 @@ export function DeckPage({ onUse }: { onUse: () => void }) {
             <div className="deck-add">
               <div className="seg" role="group" aria-label="Add to">
                 <button className={pile === 'main' ? 'on' : ''} onClick={() => setPile('main')}>Main deck</button>
+                <button className={pile === 'item' ? 'on' : ''} onClick={() => setPile('item')} title="Cards your gear, wand, jewels, mount and pet give you">Item cards</button>
                 <button className={pile === 'tc' ? 'on' : ''} onClick={() => setPile('tc')}>Treasure Cards</button>
               </div>
               <div className="grow">
-                <SearchSelect options={options} extraOptions={custom} onSelect={(c) => pick(c)} placeholder={`Add a card to the ${pile === 'main' ? 'main deck' : 'Treasure Cards'}… (e.g. tempest, stormblade, tower shield)`} />
+                <SearchSelect options={options} extraOptions={custom} onSelect={(c) => pick(c)} placeholder={`Add a card to the ${PILE_LABEL[pile].replace('Main', 'main')}… (e.g. tempest, stormblade, tower shield)`} />
               </div>
             </div>
             {pileView('main')}
+            {(deck.item.length > 0 || pile === 'item') && pileView('item')}
             {pileView('tc')}
 
             <label className="field notes"><span>Notes</span><input value={deck.notes ?? ''} placeholder="e.g. for Darkmoor, gear set, strategy" onChange={(e) => save({ ...deck, notes: e.target.value || undefined })} /></label>
           </section>
-          {(deck.main.length > 0 || deck.tc.length > 0) && <section className="card"><DeckStats deck={deck} live={live} /></section>}
+          {allCards(deck).length > 0 && <section className="card"><DeckStats deck={deck} live={live} /></section>}
           <Summary deck={deck} info={info} />
         </div>
       </div>

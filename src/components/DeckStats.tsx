@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { cardCatalog, cardOf, sortCards, type CardInfo } from '../data/cards';
-import type { DeckLoadout, Pile } from '../engine/deck';
-import { HAND_SIZE, oddsFor, pileCounts, situation, type DrawSituation, type PileCount } from '../engine/draws';
+import { allCards, PILES, type DeckLoadout, type Pile } from '../engine/deck';
+import { drawCounts, HAND_SIZE, oddsFor, pileCounts, situation, type DrawSituation, type PileCount } from '../engine/draws';
 import { useStore } from '../state/store';
 import { Icon } from './Icon';
 import { SchoolIcon } from './common';
@@ -32,6 +32,7 @@ export function DeckStats({ deck, live }: { deck: DeckLoadout; live: boolean }) 
   const hand = live ? state.battle.deckHand : undefined;
   const s = situation(deck, used, hand);
   const open = state.deckStats;
+  const info = (pile: Pile, k: string) => cardOf({ key: k, count: 0, ...deck[pile].find((c) => c.key === k) }, byKey);
 
   return (
     <section className={'deck-stats' + (open ? '' : ' closed')}>
@@ -56,36 +57,38 @@ export function DeckStats({ deck, live }: { deck: DeckLoadout; live: boolean }) 
               : <>For a fresh fight. Turn on <b>Live</b> (with this deck in use) to follow a fight card by card.</>}
             {' '}The draw rules are from player research; KingsIsle hasn&rsquo;t published them.
           </p>
-          {deck.main.length > 0 && (
-            <PileStats deck={deck} pile="main" s={s} counts={pileCounts(deck, 'main', used, hand)} live={live} byCard={byCard} info={(k) => cardOf({ key: k, count: 0, ...deck.main.find((c) => c.key === k) }, byKey)} tcDraws={tcDraws} />
+          {(deck.main.length > 0 || deck.item.length > 0) && (
+            <PileStats deck={deck} from="draw" s={s} counts={drawCounts(deck, used, hand)} live={live} byCard={byCard} info={info} tcDraws={tcDraws} />
           )}
           {deck.tc.length > 0 && (
-            <PileStats deck={deck} pile="tc" s={s} counts={pileCounts(deck, 'tc', used, hand)} live={live} byCard={byCard} info={(k) => cardOf({ key: k, count: 0, ...deck.tc.find((c) => c.key === k) }, byKey)} tcDraws={tcDraws} setTcDraws={setTcDraws} />
+            <PileStats deck={deck} from="tc" s={s} counts={pileCounts(deck, 'tc', used, hand)} live={live} byCard={byCard} info={info} tcDraws={tcDraws} setTcDraws={setTcDraws} />
           )}
-          {!deck.main.length && !deck.tc.length && <p className="empty">Add cards to see the odds.</p>}
+          {!allCards(deck).length && <p className="empty">Add cards to see the odds.</p>}
         </>
       )}
     </section>
   );
 }
 
-function PileStats({ deck, pile, s, counts, live, byCard, info, tcDraws, setTcDraws }: {
-  deck: DeckLoadout; pile: Pile; s: DrawSituation; counts: PileCount[]; live: boolean; byCard: boolean;
-  info: (key: string) => CardInfo; tcDraws: number; setTcDraws?: (n: number) => void;
+function PileStats({ deck, from, s, counts, live, byCard, info, tcDraws, setTcDraws }: {
+  deck: DeckLoadout; from: 'draw' | 'tc'; s: DrawSituation; counts: PileCount[]; live: boolean; byCard: boolean;
+  info: (pile: Pile, key: string) => CardInfo; tcDraws: number; setTcDraws?: (n: number) => void;
 }) {
   const { dispatch } = useStore();
-  const main = pile === 'main';
-  const cards = sortCards(counts.map((c) => info(c.key)), deck.school);
-  const countOf = (k: string) => counts.find((c) => c.key === k)!;
+  const main = from === 'draw';
+  // Rows in deck order (your school first, then pips); a gear copy right after the deck copy.
+  const order = new Map(sortCards([...new Map(counts.map((n) => [n.key, info(n.pile, n.key)])).values()], deck.school).map((c, i) => [c.key, i]));
+  const rows = counts.map((n) => ({ n, c: info(n.pile, n.key) })).sort((a, b) => order.get(a.n.key)! - order.get(b.n.key)! || PILES.indexOf(a.n.pile) - PILES.indexOf(b.n.pile));
+  const items = counts.filter((n) => n.pile === 'item').reduce((sum, n) => sum + n.have, 0);
 
   // Group by card type (Damage, Blade, Trap ...), largest first.
-  const types = new Map<string, { icon?: CardInfo['typeIcon']; keys: Set<string> }>();
-  for (const c of cards) {
+  const types = new Map<string, { icon?: CardInfo['typeIcon']; ids: Set<string> }>();
+  for (const { n, c } of rows) {
     const t = c.type.split(' · ')[0];
-    if (!types.has(t)) types.set(t, { icon: c.typeIcon, keys: new Set() });
-    types.get(t)!.keys.add(c.key);
+    if (!types.has(t)) types.set(t, { icon: c.typeIcon, ids: new Set() });
+    types.get(t)!.ids.add(n.id);
   }
-  const typeRows = [...types].map(([t, g]) => ({ t, icon: g.icon, o: oddsFor(counts, g.keys, pile, s, tcDraws) })).sort((a, b) => b.o.left - a.o.left);
+  const typeRows = [...types].map(([t, g]) => ({ t, icon: g.icon, o: oddsFor(counts, g.ids, from, s, tcDraws) })).sort((a, b) => b.o.left - a.o.left);
   const pileLeft = main ? s.mainLeft : s.tcLeft;
 
   const heading = main
@@ -101,7 +104,8 @@ function PileStats({ deck, pile, s, counts, live, byCard, info, tcDraws, setTcDr
 
   return (
     <div className="pile-stats">
-      <h4>{main ? 'Main deck' : 'Treasure Cards'} <span className="hint">{heading}</span></h4>
+      <h4>{main ? (items ? 'Main deck + item cards' : 'Main deck') : 'Treasure Cards'} <span className="hint">{heading}</span></h4>
+      {main && items > 0 && <p className="hint">Your {items} item card{items === 1 ? '' : 's'} from gear are shuffled in with the main deck and drawn the same way.</p>}
       {!main && <p className="hint">The Draw button only works with a free slot in your 7-card hand, so you usually discard first. A Treasure Card that fizzles goes back to the side deck.</p>}
       <table className="odds-table">
         <thead>
@@ -116,12 +120,12 @@ function PileStats({ deck, pile, s, counts, live, byCard, info, tcDraws, setTcDr
               <td>{main ? o.extra.toFixed(2) : <Chance p={o.extra} />}</td>
             </tr>
           ))}
-          {byCard && cards.map((c) => {
-            const n = countOf(c.key);
-            const o = oddsFor(counts, new Set([c.key]), pile, s, tcDraws);
+          {byCard && rows.map(({ n, c }) => {
+            const pile = n.pile;
+            const o = oddsFor(counts, new Set([n.id]), from, s, tcDraws);
             return (
-              <tr key={c.key} className={n.unseen === 0 && n.inHand === 0 ? 'gone' : ''}>
-                <td><span className="odds-name"><SchoolIcon school={c.school} size={14} />{c.typeIcon && <Icon name={c.typeIcon} size={14} />} {c.name}</span></td>
+              <tr key={n.id} className={n.unseen === 0 && n.inHand === 0 ? 'gone' : ''}>
+                <td><span className="odds-name"><SchoolIcon school={c.school} size={14} />{c.typeIcon && <Icon name={c.typeIcon} size={14} />} {c.name}{pile === 'item' && <span className="item-tag" title="Item card from your gear">item</span>}</span></td>
                 <td>{n.unseen}<span className="muted">/{n.have}</span></td>
                 {live && (
                   <td className="hand-cell">
@@ -136,7 +140,7 @@ function PileStats({ deck, pile, s, counts, live, byCard, info, tcDraws, setTcDr
                   <td className="play-cell">
                     <button className="mini" disabled={!n.inHand && !n.unseen} onClick={() => dispatch({ type: 'deckPlay', pile, key: c.key, how: 'cast' })} title="Cast it (used up)">Cast</button>
                     <button className="mini" disabled={!n.inHand && !n.unseen} onClick={() => dispatch({ type: 'deckPlay', pile, key: c.key, how: 'discard' })} title="Discarded (used up)">Discard</button>
-                    {!main && <button className="mini" disabled={!n.inHand} onClick={() => dispatch({ type: 'deckPlay', pile, key: c.key, how: 'fizzle' })} title="Fizzled: back to the side deck">Fizzled</button>}
+                    {pile === 'tc' && <button className="mini" disabled={!n.inHand} onClick={() => dispatch({ type: 'deckPlay', pile, key: c.key, how: 'fizzle' })} title="Fizzled: back to the side deck">Fizzled</button>}
                   </td>
                 )}
               </tr>

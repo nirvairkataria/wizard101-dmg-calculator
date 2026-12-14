@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { cardCatalog, cardOf, sortCards, type CardInfo } from '../data/cards';
-import { copiesLeft, total, type DeckLoadout, type Pile } from '../engine/deck';
+import { allCards, copiesLeft, PILES, total, type DeckLoadout, type Pile } from '../engine/deck';
 import { makeBuff } from '../engine/defaults';
 import { deckInUse, useStore } from '../state/store';
 import type { Option } from './SearchSelect';
@@ -18,12 +18,12 @@ export function useDeckInUse() {
   return {
     deck,
     live: state.deckLive,
-    info: (key: string, d: DeckLoadout = deck!) => cardOf([...d.main, ...d.tc].find((c) => c.key === key) ?? { key, count: 0 }, byKey),
+    info: (key: string, d: DeckLoadout = deck!) => cardOf(allCards(d).find((c) => c.key === key) ?? { key, count: 0 }, byKey),
     /** Copies left in both piles (null without a deck in use). */
-    left: (key: string) => (deck ? copiesLeft(deck, used, 'main', key) + copiesLeft(deck, used, 'tc', key) : null),
+    left: (key: string) => (deck ? PILES.reduce((n, p) => n + copiesLeft(deck, used, p, key), 0) : null),
     /** Copies in both piles. */
-    have: (key: string) => (deck ? [...deck.main, ...deck.tc].filter((c) => c.key === key).reduce((n, c) => n + c.count, 0) : 0),
-    keys: deck ? [...new Set([...deck.main, ...deck.tc].map((c) => c.key))] : [],
+    have: (key: string) => (deck ? allCards(deck).filter((c) => c.key === key).reduce((n, c) => n + c.count, 0) : 0),
+    keys: deck ? [...new Set(allCards(deck).map((c) => c.key))] : [],
   };
 }
 
@@ -48,7 +48,7 @@ export function DeckInUsePanel({ onEdit }: { onEdit?: () => void }) {
 
   const use = (c: CardInfo, pile: Pile) => {
     if (c.spell) dispatch({ type: 'draft', draft: draftFromSpell(c.spell) });
-    else if (c.buff) dispatch({ type: 'addBuff', buff: makeBuff(c.buff, pile === 'tc' ? 'tc' : 'deck', state.settings), fromDeck: true });
+    else if (c.buff) dispatch({ type: 'addBuff', buff: makeBuff(c.buff, pile === 'main' ? 'deck' : pile, state.settings), fromDeck: true });
   };
 
   const pileView = (pile: Pile) => {
@@ -59,7 +59,7 @@ export function DeckInUsePanel({ onEdit }: { onEdit?: () => void }) {
     return (
       <div className="pile">
         <div className="pile-head">
-          <h3>{pile === 'main' ? 'Main deck' : 'Treasure Cards'}</h3>
+          <h3>{{ main: 'Main deck', item: 'Item cards', tc: 'Treasure Cards' }[pile]}</h3>
           <span className="pile-count">{live ? `${leftN} / ${n} left` : n}</span>
         </div>
         <div className="card-grid compact">
@@ -67,7 +67,7 @@ export function DeckInUsePanel({ onEdit }: { onEdit?: () => void }) {
             const count = deck[pile].find((x) => x.key === c.key)!.count;
             const left = copiesLeft(deck, used, pile, c.key);
             return (
-              <CardFace key={c.key} card={c} count={count} tc={pile === 'tc'} left={live ? left : undefined}
+              <CardFace key={c.key} card={c} count={count} pile={pile} left={live ? left : undefined}
                 onAdd={live ? () => dispatch({ type: 'spendCard', pile, key: c.key, n: -1 }) : undefined}
                 onRemove={live ? () => dispatch({ type: 'spendCard', pile, key: c.key, n: 1 }) : undefined}
                 onUse={c.spell || c.buff ? () => use(c, pile) : undefined}
@@ -103,8 +103,9 @@ export function DeckInUsePanel({ onEdit }: { onEdit?: () => void }) {
               : 'The whole deck as saved. Turn on Live to see the copies left this fight.'}
           </p>
           {pileView('main')}
+          {pileView('item')}
           {pileView('tc')}
-          {!deck.main.length && !deck.tc.length ? <p className="empty">This loadout has no cards yet.</p> : <DeckStats deck={deck} live={live} />}
+          {!allCards(deck).length ? <p className="empty">This loadout has no cards yet.</p> : <DeckStats deck={deck} live={live} />}
         </>
       )}
     </section>

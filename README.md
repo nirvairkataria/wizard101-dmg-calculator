@@ -49,7 +49,7 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   The **Reconcile** button next to Cast opens the same popup for any spell, with an "It crit" toggle.
 * **Reconcile**: correct an earlier cast if you went second (for example, add the shield the enemy put up first)
   or type in the number the game showed. Totals and DoT ticks still to come update.
-* **Deck builder**: save deck loadouts (main deck and Treasure Cards) checked against your deck's limits
+* **Deck builder**: save deck loadouts (main deck, item cards from your gear, and Treasure Cards) checked against your deck's limits
   (deck size, max copies, max school copies, Treasure Card slots). Cards are drawn from the spell and buff
   lists (no card art is bundled), each with its school and card-type icon, plus a school, pip and type summary.
   A **share code** sends a loadout to a friend.
@@ -59,7 +59,8 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   deck, uses a copy (main deck first, then Treasure Cards). Undo gives it back, New fight refills it, and
   − / + corrects a count. The saved loadout itself never changes.
 * **Draw odds** (hideable, in the Deck builder and under the calculator): the chance of each card, or each
-  card type, in the opening hand (7 random cards from the main deck), expected copies, and each Treasure
+  card type, in the opening hand (7 random cards from the main deck and your item cards, which are shuffled in
+  with it and don't count toward the deck's size or copy limits), expected copies, and each Treasure
   Card Draw (one random card from the side deck; it needs a free hand slot). In Live mode, mark cards
   drawn into your hand and then cast, discarded or fizzled (a fizzled Treasure Card goes back to the side
   deck), and the odds for the next refill follow the cards you haven't seen. These draw rules come from

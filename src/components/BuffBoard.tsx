@@ -107,9 +107,10 @@ export function BuffSearch() {
   const [side, setSide] = useState<'auto' | 'you' | 'enemy'>('auto');
   const lead = useDeckLead<BuffDef>('buff', (c) => c.buff, (c) => <BuffOptionRow def={c.buff!} />);
   const add = (def: BuffDef, fromDeck?: boolean) => {
-    // A copy from the deck in use: a Treasure Card once the main deck has none left.
+    // A copy from the deck in use: main deck first, then item cards, then Treasure Cards (sets the buff's source).
     const d = fromDeck ? state.decks.find((x) => x.id === state.deckInUse) : undefined;
-    const source: SourceId = d && pileFor(d, state.battle.deckUsed, 'buff:' + def.id) === 'tc' ? 'tc' : 'deck';
+    const pile = d ? pileFor(d, state.battle.deckUsed, 'buff:' + def.id) : null;
+    const source: SourceId = pile === 'tc' ? 'tc' : pile === 'item' ? 'item' : 'deck';
     dispatch({ type: 'addBuff', buff: makeBuff(def, source, state.settings), side: side === 'auto' ? undefined : side, fromDeck });
   };
   return (

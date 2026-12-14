@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveTargets } from '../engine/calc';
-import { copiesLeft, newLoadout, type DeckLoadout } from '../engine/deck';
+import { copiesLeft, fixLoadout, fromShareCode, newLoadout, toShareCode, type DeckLoadout } from '../engine/deck';
 import { makeBuff } from '../engine/defaults';
 import { BUFF_BY_ID } from '../data/buffs';
 import { SPELLS } from '../data/spells';
@@ -8,7 +8,7 @@ import { draftFromSpell, draftToInput } from '../components/SpellPanel';
 import { castTargets } from '../components/Foes';
 import { ctxOf, load, reducer, type AppState } from './store';
 
-const deck: DeckLoadout = { ...newLoadout('storm', 'Storm'), main: [{ key: 'spell:tempest', count: 2 }, { key: 'buff:stormblade', count: 1 }], tc: [{ key: 'spell:tempest', count: 1 }] };
+const deck: DeckLoadout = { ...newLoadout('storm', 'Storm'), main: [{ key: 'spell:tempest', count: 2 }, { key: 'buff:stormblade', count: 1 }], item: [], tc: [{ key: 'spell:tempest', count: 1 }] };
 
 function start(): AppState {
   let s = load();
@@ -106,5 +106,26 @@ describe('live hand tracking', () => {
     s = reducer(s, { type: 'deckPlay', pile: 'main', key: 'buff:stormblade', how: 'cast' });
     s = reducer(s, { type: 'deckPlay', pile: 'main', key: 'buff:stormblade', how: 'cast' });
     expect(left(s, 'main', 'buff:stormblade')).toBe(0);
+  });
+});
+
+describe('item cards', () => {
+  it('casts use the main deck, then item cards, then Treasure Cards', () => {
+    const gear: DeckLoadout = { ...deck, id: 'gear', item: [{ key: 'spell:tempest', count: 1 }] };
+    let s = load();
+    s = reducer(s, { type: 'saveDeck', deck: gear });
+    s = reducer(s, { type: 'deckInUse', id: 'gear' });
+    s = reducer(s, { type: 'draft', draft: draftFromSpell(SPELLS.find((x) => x.id === 'tempest')!) });
+    s = cast(cast(cast(s)));
+    expect(s.battle.deckUsed).toEqual({ 'main|spell:tempest': 2, 'item|spell:tempest': 1 });
+    s = cast(s);
+    expect(s.battle.deckUsed?.['tc|spell:tempest']).toBe(1);
+  });
+
+  it('older saves get an empty item pile', () => {
+    const { item: _i, ...old } = deck;
+    void _i;
+    expect(fixLoadout(old as DeckLoadout).item).toEqual([]);
+    expect(fromShareCode(toShareCode({ ...deck, item: [{ key: 'buff:fireblade', count: 2 }] }))!.item).toEqual([{ key: 'buff:fireblade', count: 2 }]);
   });
 });

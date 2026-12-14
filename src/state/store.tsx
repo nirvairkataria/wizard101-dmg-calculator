@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useReducer, type Dispatch, type R
 import { addManualEffect, applyReconcile, damageOn, emptyBattle, newUid, nextRound, refocus, removeEffect, removeFoeFromBattle, setCastDamage, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
 import { defaultEnemy, defaultPlayer, defaultSettings } from '../engine/defaults';
 import { effectSide } from '../engine/gambit';
-import { copiesLeft, pileFor, spend, usedKey, type DeckLoadout, type Pile } from '../engine/deck';
+import { allCards, copiesLeft, fixLoadout, PILES, pileFor, spend, usedKey, type DeckLoadout, type Pile } from '../engine/deck';
 import { HAND_SIZE } from '../engine/draws';
 import { SPELLS } from '../data/spells';
 import { BUFF_BY_ID } from '../data/buffs';
@@ -138,6 +138,7 @@ export function load(): AppState {
       ...rest,
       foes,
       aoeSkip: saved.aoeSkip ?? [],
+      decks: Array.isArray(saved.decks) ? saved.decks.map(fixLoadout) : [],
       player: { ...base.player, ...saved.player, schools: { ...base.player.schools, ...saved.player?.schools } },
       settings: migrateSettings({ ...base.settings, ...saved.settings }, saved.version ?? 1),
       battle: { ...emptyBattle(), ...saved.battle },
@@ -155,7 +156,7 @@ function spendFromDeck(s: AppState, battle: BattleState, key: string | null | un
   const d = deckInUse(s);
   if (!d || !key) return battle;
   // A copy you marked as in your hand is the one cast; otherwise main deck first, then Treasure Cards.
-  const inHand = (['main', 'tc'] as const).find((p) => (battle.deckHand?.[usedKey(p, key)] ?? 0) > 0);
+  const inHand = PILES.find((p) => (battle.deckHand?.[usedKey(p, key)] ?? 0) > 0);
   const pile = inHand ?? pileFor(d, battle.deckUsed, key);
   if (!pile) return battle;
   return { ...battle, deckUsed: spend(d, battle.deckUsed, pile, key), deckHand: inHand ? bump(battle.deckHand, usedKey(pile, key), -1) : battle.deckHand };
@@ -168,7 +169,8 @@ function cardName(s: AppState, key: string): string {
   const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
   if (kind === 'spell') return [...s.customSpells, ...SPELLS].find((x) => x.id === id)?.name ?? id;
   if (kind === 'buff') return BUFF_BY_ID[id]?.name ?? id;
-  return deckInUse(s)?.main.concat(deckInUse(s)!.tc).find((c) => c.key === key)?.name ?? id;
+  const d = deckInUse(s);
+  return (d && allCards(d).find((c) => c.key === key)?.name) ?? id;
 }
 
 /** Change a count in a key → number map, dropping zeros. */
@@ -374,7 +376,7 @@ function reduce(s: AppState, a: Action): AppState {
         ...b,
         deckUsed: spend(d, b.deckUsed, a.pile, a.key),
         deckHand: fromHand ? bump(b.deckHand, k, -1) : b.deckHand,
-        log: [...b.log, { round: b.round, text: `${verb} ${name}${a.pile === 'tc' ? ' (TC)' : ''} from your deck` }],
+        log: [...b.log, { round: b.round, text: `${verb} ${name}${a.pile === 'tc' ? ' (TC)' : a.pile === 'item' ? ' (item card)' : ''} from your deck` }],
       });
     }
     case 'clearHand': return withSnapshot(s, { ...b, deckHand: {} });

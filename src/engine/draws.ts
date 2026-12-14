@@ -2,7 +2,8 @@
  * Draw odds for a deck loadout.
  *
  * How drawing works in Wizard101 (community-documented; KingsIsle hasn't published the rules):
- *  - A battle starts with a hand of 7 cards drawn at random from your main deck.
+ *  - A battle starts with a hand of 7 cards drawn at random from your main deck. Item cards from your
+ *    gear (wand, jewels, mount, pet ...) are shuffled in with it and drawn the same way.
  *  - Each new round the hand is refilled up to 7 from what's left of the main deck. Cards you cast or
  *    discard are gone for the rest of the fight; the deck is not reshuffled.
  *  - Treasure Cards sit in a separate side deck. The Draw button takes one at random, only while the
@@ -31,6 +32,9 @@ export const expected = (N: number, k: number, n: number) => (N > 0 ? (Math.min(
 
 /** What's where this fight, per card of one pile. */
 export interface PileCount {
+  /** usedKey(pile, key): tells a deck copy and a gear copy of the same spell apart. */
+  id: string;
+  pile: Pile;
   key: string;
   /** Copies in the loadout. */
   have: number;
@@ -44,14 +48,14 @@ export function pileCounts(d: DeckLoadout, pile: Pile, used: DeckUsed | undefine
   return d[pile].map((c: DeckCard) => {
     const u = Math.min(c.count, used?.[usedKey(pile, c.key)] ?? 0);
     const h = Math.min(c.count - u, hand?.[usedKey(pile, c.key)] ?? 0);
-    return { key: c.key, have: c.count, inHand: h, used: u, unseen: c.count - u - h };
+    return { id: usedKey(pile, c.key), pile, key: c.key, have: c.count, inHand: h, used: u, unseen: c.count - u - h };
   });
 }
 
 export interface DrawSituation {
   /** Cards in your hand (both piles). */
   inHand: number;
-  /** Cards left in the main deck. */
+  /** Cards left to draw from: the main deck plus item cards. */
   mainLeft: number;
   /** Cards left in the Treasure Card side deck. */
   tcLeft: number;
@@ -62,12 +66,12 @@ export interface DrawSituation {
 }
 
 export function situation(d: DeckLoadout, used: DeckUsed | undefined, hand: DeckUsed | undefined): DrawSituation {
-  const main = pileCounts(d, 'main', used, hand);
+  const draw = [...pileCounts(d, 'main', used, hand), ...pileCounts(d, 'item', used, hand)];
   const tc = pileCounts(d, 'tc', used, hand);
   const sum = (xs: PileCount[], f: (x: PileCount) => number) => xs.reduce((n, x) => n + f(x), 0);
-  const inHand = sum(main, (x) => x.inHand) + sum(tc, (x) => x.inHand);
-  const mainLeft = sum(main, (x) => x.unseen);
-  const touched = inHand + sum(main, (x) => x.used) + sum(tc, (x) => x.used);
+  const inHand = sum(draw, (x) => x.inHand) + sum(tc, (x) => x.inHand);
+  const mainLeft = sum(draw, (x) => x.unseen);
+  const touched = inHand + sum(draw, (x) => x.used) + sum(tc, (x) => x.used);
   return {
     inHand,
     mainLeft,
@@ -76,6 +80,9 @@ export function situation(d: DeckLoadout, used: DeckUsed | undefined, hand: Deck
     opening: touched === 0,
   };
 }
+
+/** The cards drawn into your hand each round: the main deck and item cards together. */
+export const drawCounts = (d: DeckLoadout, used: DeckUsed | undefined, hand: DeckUsed | undefined) => [...pileCounts(d, 'main', used, hand), ...pileCounts(d, 'item', used, hand)];
 
 export interface Odds {
   /** Copies still in the pile. */
@@ -86,10 +93,13 @@ export interface Odds {
   extra: number;
 }
 
-/** Odds for a group of cards (one card, or every card of a type) in one pile. */
-export function oddsFor(counts: PileCount[], keys: Set<string>, pile: Pile, s: DrawSituation, tcDraws: number): Odds {
-  const left = counts.filter((c) => keys.has(c.key)).reduce((n, c) => n + c.unseen, 0);
-  if (pile === 'main') {
+/**
+ * Odds for a group of cards (one card, or every card of a type), by PileCount id. `from` is where they're
+ * drawn from: 'draw' (main deck and item cards, each round) or 'tc' (the Treasure Card Draw button).
+ */
+export function oddsFor(counts: PileCount[], ids: Set<string>, from: 'draw' | 'tc', s: DrawSituation, tcDraws: number): Odds {
+  const left = counts.filter((c) => ids.has(c.id)).reduce((n, c) => n + c.unseen, 0);
+  if (from === 'draw') {
     return { left, next: chanceAtLeastOne(s.mainLeft, left, s.refill), extra: expected(s.mainLeft, left, s.refill) };
   }
   return { left, next: s.tcLeft ? left / s.tcLeft : 0, extra: chanceAtLeastOne(s.tcLeft, left, tcDraws) };
