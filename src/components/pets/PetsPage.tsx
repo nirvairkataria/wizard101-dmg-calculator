@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { SCHOOL_INFO } from '../../data/schools';
 import {
-  ALL, AGE_LABEL, NO_FOLDER, PET_AGES, PLACES, PLACE_LABEL, activeFilters, emptyFilter, fixPetData, folderOf, houseNames, inFolder, locationLabel, matchPet, newPet, sortFolders, sortPets, talentOf,
+  ALL, AGE_LABEL, NO_FOLDER, PET_AGES, PLACES, PLACE_LABEL, activeFilters, emptyFilter, fixPetData, foldersOf, houseNames, inFolder, locationLabel, matchPet, newPet, sortFolders, sortPets, talentOf,
   type FolderView, type Pet, type PetFilter, type PetSort, type Place,
 } from '../../engine/pets';
 import { FolderBar, PET_DRAG } from './Folders';
@@ -25,9 +25,9 @@ function Backup({ onClose }: { onClose: () => void }) {
   const [err, setErr] = useState('');
   const exportJson = () => download(`wizard101-pets-${todayStamp()}.json`, JSON.stringify({ app: 'w101-pets', version: 1, ...pets }, null, 1));
   const exportCsv = () => {
-    const head = ['Name', 'Folder', 'Type', 'School', 'Age', 'Talents', 'Jewel', 'Pool', 'Derby', 'Item cards', 'Location', 'Notes'];
+    const head = ['Name', 'Folders', 'Type', 'School', 'Age', 'Talents', 'Jewel', 'Pool', 'Derby', 'Item cards', 'Location', 'Notes'];
     const t = (ids: string[]) => ids.map((id) => talentOf(id, pets).name).join('; ');
-    const rows = pets.pets.map((p) => [p.name, folderOf(p, pets.folders)?.name ?? '', p.type, p.school ? SCHOOL_INFO[p.school].label : '', AGE_LABEL[p.age], t(p.talents), p.jewel ? talentOf(p.jewel, pets).name : '', t(p.pool ?? []), t(p.derby),
+    const rows = pets.pets.map((p) => [p.name, foldersOf(p, pets.folders).map((f) => f.name).join('; '), p.type, p.school ? SCHOOL_INFO[p.school].label : '', AGE_LABEL[p.age], t(p.talents), p.jewel ? talentOf(p.jewel, pets).name : '', t(p.pool ?? []), t(p.derby),
       p.cards.map((c) => (c.count > 1 ? `${c.name} ×${c.count}` : c.name)).join('; '), locationLabel(p.location), p.notes]);
     download(`wizard101-pets-${todayStamp()}.csv`, [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n'), 'text/csv');
   };
@@ -121,13 +121,15 @@ function Filters({ f, set, shown, total }: { f: PetFilter; set: (f: PetFilter) =
   );
 }
 
-function Bulk({ ids, done }: { ids: string[]; done: () => void }) {
+function Bulk({ ids, done, view }: { ids: string[]; done: () => void; view: FolderView }) {
   const { pets, dispatch } = usePets();
   const [place, setPlace] = useState<Place>('bank');
   const [detail, setDetail] = useState('');
-  const [folder, setFolder] = useState('');
-  const houses = houseNames(pets.pets);
   const folders = sortFolders(pets.folders);
+  const [folder, setFolder] = useState(() => folders.find((f) => f.id !== view)?.id ?? folders[0]?.id ?? '');
+  const houses = houseNames(pets.pets);
+  const current = folders.find((f) => f.id === view);
+  const tag = (f: string | null, on: boolean) => { dispatch({ type: 'folderPets', ids, folder: f, on }); done(); };
   const move = () => {
     for (const p of pets.pets) if (ids.includes(p.id)) dispatch({ type: 'savePet', pet: { ...p, location: { ...p.location, place, detail: place === 'house' || place === 'other' ? detail : undefined } } });
     done();
@@ -137,11 +139,13 @@ function Bulk({ ids, done }: { ids: string[]; done: () => void }) {
       <b>{ids.length} selected</b>
       {folders.length > 0 && (
         <>
-          <select value={folder} aria-label="Folder to move to" onChange={(e) => setFolder(e.target.value)}>
-            <option value="">No folder</option>
+          <select value={folder} aria-label="Folder" onChange={(e) => setFolder(e.target.value)}>
             {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
-          <button className="small primary" onClick={() => { dispatch({ type: 'moveToFolder', ids, folder: folder || null }); done(); }}>Move to folder</button>
+          <button className="small primary" onClick={() => tag(folder, true)} disabled={!folder}>Add to folder</button>
+          <button className="small" onClick={() => tag(folder, false)} disabled={!folder}>Remove from folder</button>
+          {current && current.id !== folder && <button className="small" onClick={() => tag(current.id, false)}>Remove from {current.name}</button>}
+          <button className="small ghost" onClick={() => tag(null, false)} title="Take them out of every folder">No folders</button>
           <span className="sep" />
         </>
       )}
@@ -161,8 +165,10 @@ function Bulk({ ids, done }: { ids: string[]; done: () => void }) {
   );
 }
 
-function PetTable({ list, filter, onEdit, sort, setSort, selected, setSelected, showFolder }: {
-  list: Pet[]; filter: PetFilter; onEdit: (p: Pet) => void; showFolder: boolean;
+function PetTable({ list, filter, onEdit, sort, setSort, selected, setSelected, showFolder, showFolderExcept }: {
+  list: Pet[]; filter: PetFilter; onEdit: (p: Pet) => void;
+  /** Show every folder tag (all pets), or all but the open folder's. */
+  showFolder: boolean; showFolderExcept?: string;
   sort: { by: PetSort; dir: 1 | -1 }; setSort: (s: { by: PetSort; dir: 1 | -1 }) => void;
   selected: Set<string>; setSelected: (s: Set<string>) => void;
 }) {
@@ -205,7 +211,7 @@ function PetTable({ list, filter, onEdit, sort, setSort, selected, setSelected, 
               <td><button className={'star mini ghost' + (p.favorite ? ' on' : '')} onClick={() => dispatch({ type: 'savePet', pet: { ...p, favorite: !p.favorite } })} title="Favourite">{p.favorite ? '★' : '☆'}</button></td>
               <td className="pet-name">
                 <button className="link" onClick={() => onEdit(p)}>{p.name || <i>Unnamed</i>}</button>
-                {showFolder && (() => { const f = folderOf(p, pets.folders); return f ? <span className="folder-tag" style={{ ['--c' as string]: f.color }}>{f.name}</span> : null; })()}
+                {foldersOf(p, pets.folders).filter((f) => showFolder || f.id !== showFolderExcept).map((f) => <span key={f.id} className="folder-tag" style={{ ['--c' as string]: f.color }}>{f.name}</span>)}
               </td>
               <td className="pet-type">{p.school && <SchoolIcon school={p.school} size={15} />} {p.type || <span className="hint">–</span>}</td>
               <td>{AGE_LABEL[p.age]}</td>
@@ -261,7 +267,7 @@ function PetsInner() {
           <h2>My pets</h2>
           <div className="row gap wrap">
             <button className="ghost small" onClick={() => setBackup(!backup)}>Backup &amp; export</button>
-            <button className="primary" onClick={() => setEditing({ pet: newPet(folderName ? { folder: view } : {}), isNew: true })}>+ Add a pet{folderName ? ` to ${folderName}` : ''}</button>
+            <button className="primary" onClick={() => setEditing({ pet: newPet(folderName ? { folders: [view] } : {}), isNew: true })}>+ Add a pet{folderName ? ` to ${folderName}` : ''}</button>
           </div>
         </div>
         {backup && <Backup onClose={() => setBackup(false)} />}
@@ -279,9 +285,9 @@ function PetsInner() {
           <>
             <FolderBar view={view} setView={setView} />
             <Filters f={filter} set={setFilter} shown={list.length} total={inView.length} />
-            {sel.length > 0 && <Bulk ids={sel} done={() => setSelected(new Set())} />}
-            {list.length ? <PetTable list={list} filter={filter} onEdit={(p) => setEditing({ pet: p, isNew: false })} sort={sort} setSort={setSort} selected={selected} setSelected={setSelected} showFolder={view === ALL} />
-              : <p className="empty">{inView.length ? 'No pets match these filters.' : view === NO_FOLDER ? 'Every pet is in a folder.' : 'No pets in this folder yet. Drag pets onto its tab, use Move to folder, or add one here.'}</p>}
+            {sel.length > 0 && <Bulk ids={sel} view={view} done={() => setSelected(new Set())} />}
+            {list.length ? <PetTable list={list} filter={filter} onEdit={(p) => setEditing({ pet: p, isNew: false })} sort={sort} setSort={setSort} selected={selected} setSelected={setSelected} showFolder={view === ALL} showFolderExcept={view} />
+              : <p className="empty">{inView.length ? 'No pets match these filters.' : view === NO_FOLDER ? 'Every pet is in a folder.' : 'No pets in this folder yet. Drag pets onto its tab, select them and use Add to folder, or add one here.'}</p>}
           </>
         )}
       </section>

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
-import { emptyPetData, fixPetData, mergePetData, rememberCards, type CustomTalent, type Pet, type PetData, type PetFolder } from '../engine/pets';
+import { emptyPetData, fixPetData, mergePetData, rememberCards, withFolder, type CustomTalent, type Pet, type PetData, type PetFolder } from '../engine/pets';
 import type { School } from '../engine/types';
 
 export type PetAction =
@@ -13,10 +13,10 @@ export type PetAction =
   | { type: 'talentNote'; id: string; text: string }
   | { type: 'addType'; name: string; school: School | null }
   | { type: 'saveFolder'; folder: PetFolder }
-  /** The pets in it stay, without a folder. */
+  /** The pets in it stay (in their other folders, if any). */
   | { type: 'deleteFolder'; id: string }
-  /** Put pets in a folder (null: take them out of their folder). */
-  | { type: 'moveToFolder'; ids: string[]; folder: string | null }
+  /** Add pets to a folder (on) or take them out; folder null with on false takes them out of every folder. */
+  | { type: 'folderPets'; ids: string[]; folder: string | null; on: boolean }
   | { type: 'import'; data: PetData; replace: boolean };
 
 export const PET_KEY = 'w101-pets:v1';
@@ -68,10 +68,17 @@ export function petReducer(s: PetData, a: PetAction): PetData {
       return { ...s, folders: i < 0 ? [...s.folders, folder] : s.folders.map((f, j) => (j === i ? folder : f)) };
     }
     case 'deleteFolder':
-      return { ...s, folders: s.folders.filter((f) => f.id !== a.id), pets: s.pets.map((p) => (p.folder === a.id ? { ...p, folder: undefined } : p)) };
-    case 'moveToFolder': {
+      return { ...s, folders: s.folders.filter((f) => f.id !== a.id), pets: s.pets.map((p) => withFolder(p, a.id, false)) };
+    case 'folderPets': {
       const now = Date.now();
-      return { ...s, pets: s.pets.map((p) => (a.ids.includes(p.id) ? { ...p, folder: a.folder ?? undefined, updated: now } : p)) };
+      return {
+        ...s,
+        pets: s.pets.map((p) => {
+          if (!a.ids.includes(p.id)) return p;
+          const q = withFolder(p, a.folder, a.on);
+          return q === p ? p : { ...q, updated: now };
+        }),
+      };
     }
     case 'import': return a.replace ? fixPetData(a.data) : mergePetData(s, fixPetData(a.data));
   }

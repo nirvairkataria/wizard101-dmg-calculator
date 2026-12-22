@@ -48,8 +48,8 @@ export interface Pet {
   location: PetLocation;
   notes: string;
   favorite?: boolean;
-  /** The folder it's in (folder id), if any. */
-  folder?: string;
+  /** The folders it's in (folder ids). A pet can be in several, like tags. */
+  folders?: string[];
   created: number;
   updated: number;
 }
@@ -96,19 +96,30 @@ export function newPet(p: Partial<Pet> = {}): Pet {
 export const customTalentId = () => 'ct:' + uid();
 export const newFolder = (name: string, color: string): PetFolder => ({ id: 'folder-' + uid(), name: name.trim(), color });
 
-/** The folder view: every pet, pets without a folder, or one folder. */
+/** The folder view: every pet, pets in no folder, or one folder. */
 export type FolderView = 'all' | 'none' | string;
 export const ALL = 'all';
 export const NO_FOLDER = 'none';
 
 export function inFolder(p: Pet, view: FolderView, folders: PetFolder[]): boolean {
   if (view === ALL) return true;
-  // A pet whose folder was removed counts as having none.
-  const has = !!p.folder && folders.some((f) => f.id === p.folder);
-  return view === NO_FOLDER ? !has : p.folder === view;
+  // Folders that were removed don't count.
+  if (view === NO_FOLDER) return foldersOf(p, folders).length === 0;
+  return !!p.folders?.includes(view);
 }
 
-export const folderOf = (p: Pet, folders: PetFolder[]) => (p.folder ? folders.find((f) => f.id === p.folder) : undefined);
+/** The folders a pet is in, in folder-name order. */
+export const foldersOf = (p: Pet, folders: PetFolder[]): PetFolder[] => (p.folders?.length ? sortFolders(folders.filter((f) => p.folders!.includes(f.id))) : []);
+
+/** Add a pet to a folder or take it out (folder null with on false: out of every folder). */
+export function withFolder(p: Pet, folder: string | null, on: boolean): Pet {
+  const cur = p.folders ?? [];
+  const next = folder === null ? (on ? cur : []) : on ? (cur.includes(folder) ? cur : [...cur, folder]) : cur.filter((x) => x !== folder);
+  if (next.length === cur.length && next.every((x, i) => x === cur[i])) return p;
+  const { folders: _f, ...rest } = p;
+  void _f;
+  return next.length ? { ...rest, folders: next } : rest;
+}
 
 export function sortFolders(folders: PetFolder[]): PetFolder[] {
   return [...folders].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
@@ -183,8 +194,8 @@ export function petHaystack(p: Pet, data: Pick<PetData, 'customTalents' | 'talen
     const t = talentOf(id, data);
     return `${t.name} ${t.family ?? ''}`;
   });
-  const folder = data.folders && folderOf(p, data.folders);
-  return [p.name, p.type, folder?.name ?? '', p.school ?? '', AGE_LABEL[p.age], locationLabel(p.location), p.location.detail ?? '', p.notes, ...talents, ...p.cards.map((c) => c.name)].join(' ').toLowerCase();
+  const inFolders = data.folders ? foldersOf(p, data.folders).map((f) => f.name) : [];
+  return [p.name, p.type, ...inFolders, p.school ?? '', AGE_LABEL[p.age], locationLabel(p.location), p.location.detail ?? '', p.notes, ...talents, ...p.cards.map((c) => c.name)].join(' ').toLowerCase();
 }
 
 export function matchPet(p: Pet, f: PetFilter, data: Pick<PetData, 'customTalents' | 'talentNotes'> & { folders?: PetFolder[] }): boolean {
@@ -242,12 +253,15 @@ export function houseNames(pets: Pet[]): string[] {
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 
+/** The single folder id older saves kept on a pet. */
+const old = (p: unknown) => (p as { folder?: unknown }).folder;
+
 /** Tidy an imported or older save. */
 export function fixPetData(raw: unknown): PetData {
   const d = (raw && typeof raw === 'object' ? raw : {}) as Partial<PetData>;
   const pets = Array.isArray(d.pets) ? d.pets.filter((p) => p && typeof p === 'object').map((p) => {
     const base = newPet();
-    return {
+    const pet = {
       ...base, ...p,
       talents: Array.isArray(p.talents) ? p.talents.filter((x) => typeof x === 'string') : [],
       derby: Array.isArray(p.derby) ? p.derby.filter((x) => typeof x === 'string') : [],
@@ -255,7 +269,12 @@ export function fixPetData(raw: unknown): PetData {
       cards: Array.isArray(p.cards) ? p.cards.filter((c) => c && typeof c.name === 'string').map((c) => ({ ...c, count: Math.max(1, Number(c.count) || 1) })) : [],
       location: { ...base.location, ...(p.location ?? {}) },
       age: PET_AGES.includes(p.age as PetAge) ? p.age : base.age,
-    } as Pet;
+      // Older saves had one folder per pet.
+      folders: Array.isArray(p.folders) ? p.folders.filter((x) => typeof x === 'string') : typeof old(p) === 'string' ? [old(p) as string] : undefined,
+    } as Pet & { folder?: string };
+    delete pet.folder;
+    if (!pet.folders?.length) delete pet.folders;
+    return pet as Pet;
   }) : [];
   const folders = Array.isArray(d.folders)
     ? d.folders.filter((x) => x && typeof x.id === 'string' && typeof x.name === 'string').map((x, i) => ({ id: x.id, name: x.name, color: typeof x.color === 'string' ? x.color : FOLDER_COLORS[i % FOLDER_COLORS.length] }))

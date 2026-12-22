@@ -34,7 +34,8 @@ export function FolderBar({ view, setView }: { view: FolderView; setView: (v: Fo
     e.preventDefault();
     setOver(null);
     const ids = JSON.parse(e.dataTransfer.getData(PET_DRAG) || '[]') as string[];
-    if (ids.length) dispatch({ type: 'moveToFolder', ids, folder: target });
+    // Dropping on a folder adds the pets to it (they stay in their other folders); on No folder takes them out of all.
+    if (ids.length) dispatch({ type: 'folderPets', ids, folder: target, on: target !== null });
   };
   const dropProps = (key: string, target: string | null) => ({
     onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes(PET_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOver(key); } },
@@ -57,13 +58,13 @@ export function FolderBar({ view, setView }: { view: FolderView; setView: (v: Fo
         </button>
         {folders.map((f) => (
           <button key={f.id} role="tab" aria-selected={view === f.id} className={'folder-tab' + (view === f.id ? ' on' : '') + (over === f.id ? ' drop' : '')}
-            style={{ ['--c' as string]: f.color }} onClick={() => setView(f.id)} {...dropProps(f.id, f.id)} title={`Show ${f.name}. Drop pets here to move them in.`}>
+            style={{ ['--c' as string]: f.color }} onClick={() => setView(f.id)} {...dropProps(f.id, f.id)} title={`Show ${f.name}. Drop pets here to add them to it.`}>
             <span className="folder-dot" />{f.name} <span className="n">{count(f.id)}</span>
           </button>
         ))}
         {folders.length > 0 && (
           <button role="tab" aria-selected={view === NO_FOLDER} className={'folder-tab muted' + (view === NO_FOLDER ? ' on' : '') + (over === NO_FOLDER ? ' drop' : '')}
-            onClick={() => setView(NO_FOLDER)} {...dropProps(NO_FOLDER, null)} title="Pets not in a folder. Drop pets here to take them out of their folder.">
+            onClick={() => setView(NO_FOLDER)} {...dropProps(NO_FOLDER, null)} title="Pets in no folder. Drop pets here to take them out of every folder.">
             No folder <span className="n">{count(NO_FOLDER)}</span>
           </button>
         )}
@@ -72,12 +73,12 @@ export function FolderBar({ view, setView }: { view: FolderView; setView: (v: Fo
       {form && <FolderForm key={form.id} start={form} onSave={save} onCancel={() => setForm(null)} />}
       {current && !form && (
         <div className="row gap folder-actions">
-          <span className="hint">To add pets, drag them onto a folder tab, or select them and use Move to folder.</span>
+          <span className="hint">A pet can be in several folders. Drag pets onto a folder tab to add them, or select them and use Add to folder or Remove from folder.</span>
           <span className="grow" />
           <button className="small ghost" onClick={() => setForm(current)}>Rename</button>
           <button className="small ghost danger" onClick={() => {
             const n = count(current.id);
-            if (confirm(`Delete the folder “${current.name}”?${n ? ` Its ${n} pet${n === 1 ? '' : 's'} stay, just without a folder.` : ''}`)) {
+            if (confirm(`Delete the folder “${current.name}”?${n ? ` Its ${n} pet${n === 1 ? '' : 's'} stay, just not in this folder.` : ''}`)) {
               dispatch({ type: 'deleteFolder', id: current.id });
               setView(ALL);
             }

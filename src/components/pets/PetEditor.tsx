@@ -3,7 +3,7 @@ import { cardCatalog, type CardInfo } from '../../data/cards';
 import { MAX_STATS, PET_STATS, STAT_LABEL, describeTalent, statMax, type PetStats, type PetTalent } from '../../data/petTalents';
 import { SCHOOL_INFO } from '../../data/schools';
 import {
-  AGE_LABEL, FOLDER_COLORS, PET_AGES, PLACES, PLACE_LABEL, cardsForType, customTalentId, houseNames, newFolder, schoolOfType, sortFolders, talentOf, talentSlots,
+  AGE_LABEL, FOLDER_COLORS, PET_AGES, PLACES, PLACE_LABEL, cardsForType, customTalentId, houseNames, newFolder, schoolOfType, sortFolders, talentOf, talentSlots, withFolder,
   type CustomTalent, type Pet, type PetItemCard,
 } from '../../engine/pets';
 import { SCHOOLS, type School } from '../../engine/types';
@@ -63,7 +63,7 @@ export function PetEditor({ pet: start, isNew, onClose }: { pet: Pet; isNew: boo
     const existing = data.folders.find((f) => f.name.toLowerCase() === name.toLowerCase());
     const f = existing ?? newFolder(name, FOLDER_COLORS[data.folders.length % FOLDER_COLORS.length]);
     if (!existing) dispatch({ type: 'saveFolder', folder: f });
-    set({ folder: f.id });
+    setPet((cur) => withFolder(cur, f.id, true));
     setNewFolderName(null);
   };
   const set = (p: Partial<Pet>) => setPet((cur) => ({ ...cur, ...p }));
@@ -198,26 +198,34 @@ export function PetEditor({ pet: start, isNew, onClose }: { pet: Pet; isNew: boo
         <div className="pet-form">
           <div className="row gap wrap">
             <label className="field grow"><span>Name</span><input value={pet.name} placeholder="e.g. Sparky" onChange={(e) => set({ name: e.target.value })} autoFocus={isNew} /></label>
-            <label className="field"><span>Folder</span>
+            <label className="field"><span>Age</span>
+              <select value={pet.age} onChange={(e) => set({ age: e.target.value as Pet['age'] })}>{PET_AGES.map((a) => <option key={a} value={a}>{AGE_LABEL[a]}</option>)}</select>
+            </label>
+          </div>
+
+          <div className="field">
+            <span>Folders <span className="hint">click to put it in or take it out; a pet can be in several</span></span>
+            <div className="folder-picks">
+              {folders.map((f) => {
+                const on = !!pet.folders?.includes(f.id);
+                return (
+                  <button key={f.id} type="button" className={'folder-tab' + (on ? ' on' : '')} style={{ ['--c' as string]: f.color }} aria-pressed={on}
+                    onClick={() => setPet((cur) => withFolder(cur, f.id, !on))}>
+                    <span className="folder-dot" />{f.name}{on ? ' ✓' : ''}
+                  </button>
+                );
+              })}
               {newFolderName !== null
                 ? (
                   <span className="row gap">
                     <input value={newFolderName} autoFocus placeholder="New folder name" aria-label="New folder name" onChange={(e) => setNewFolderName(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addFolder(); } if (e.key === 'Escape') { e.stopPropagation(); setNewFolderName(null); } }} />
                     <button className="small" onClick={addFolder}>Add</button>
+                    <button className="small ghost" onClick={() => setNewFolderName(null)}>Cancel</button>
                   </span>
                 )
-                : (
-                  <select value={pet.folder && folders.some((f) => f.id === pet.folder) ? pet.folder : ''} onChange={(e) => (e.target.value === '__new__' ? setNewFolderName('') : set({ folder: e.target.value || undefined }))}>
-                    <option value="">No folder</option>
-                    {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                    <option value="__new__">+ New folder…</option>
-                  </select>
-                )}
-            </label>
-            <label className="field"><span>Age</span>
-              <select value={pet.age} onChange={(e) => set({ age: e.target.value as Pet['age'] })}>{PET_AGES.map((a) => <option key={a} value={a}>{AGE_LABEL[a]}</option>)}</select>
-            </label>
+                : <button type="button" className="folder-tab add" onClick={() => setNewFolderName('')}>+ New folder</button>}
+            </div>
           </div>
 
           <div className="row gap wrap">
