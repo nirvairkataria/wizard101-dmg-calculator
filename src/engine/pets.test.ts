@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_STATS, PET_TALENTS, TALENT_BY_ID, describeTalent, statMax, talentId, talentValue, type PetStats } from '../data/petTalents';
 import { PET_TYPE_LIST, petTypeByName } from '../data/petTypes';
-import { emptyFilter, emptyPetData, fixPetData, houseNames, locationLabel, matchPet, mergePetData, newPet, schoolOfType, sortPets, talentOf, talentSlots, type PetData } from './pets';
+import { ALL, NO_FOLDER, emptyFilter, emptyPetData, fixPetData, houseNames, inFolder, locationLabel, matchPet, mergePetData, newFolder, newPet, schoolOfType, sortFolders, sortPets, talentOf, talentSlots, type PetData } from './pets';
 import { petReducer } from '../state/pets';
 
 const T = (name: string) => {
@@ -164,5 +164,50 @@ describe('pets', () => {
     const d = fixPetData({ pets: [{ id: 'x', name: 'Old', talents: ['a', 3], cards: [{ name: 'Card', count: 0 }, {}], age: 'nope' }], junk: 1 });
     expect(d.pets[0]).toMatchObject({ name: 'Old', talents: ['a'], cards: [{ name: 'Card', count: 1 }], age: 'mega', derby: [], location: { place: 'backpack' } });
     expect(fixPetData(null)).toEqual(emptyPetData());
+  });
+
+  it('folders: make, fill, rename, delete', () => {
+    let d = data();
+    const dmg = newFolder('Damage', '#e8572a');
+    const hatch = newFolder('hatching', '#4fbf5b');
+    d = petReducer(d, { type: 'saveFolder', folder: dmg });
+    d = petReducer(d, { type: 'saveFolder', folder: hatch });
+    d = petReducer(d, { type: 'saveFolder', folder: newFolder('   ', '#fff') }); // no name: ignored
+    expect(sortFolders(d.folders).map((f) => f.name)).toEqual(['Damage', 'hatching']);
+    d = petReducer(d, { type: 'savePet', pet: newPet({ id: 'a', name: 'A' }) });
+    d = petReducer(d, { type: 'savePet', pet: newPet({ id: 'b', name: 'B' }) });
+    d = petReducer(d, { type: 'savePet', pet: newPet({ id: 'c', name: 'C', folder: hatch.id }) });
+    d = petReducer(d, { type: 'moveToFolder', ids: ['a', 'b'], folder: dmg.id });
+    const names = (v: string) => d.pets.filter((p) => inFolder(p, v, d.folders)).map((p) => p.name);
+    expect(names(dmg.id)).toEqual(['A', 'B']);
+    expect(names(ALL)).toEqual(['A', 'B', 'C']);
+    expect(names(NO_FOLDER)).toEqual([]);
+    d = petReducer(d, { type: 'moveToFolder', ids: ['b'], folder: null });
+    expect(names(NO_FOLDER)).toEqual(['B']);
+    // The search finds pets by folder name.
+    expect(matchPet(d.pets[0], { ...emptyFilter(), text: 'damage' }, d)).toBe(true);
+    d = petReducer(d, { type: 'saveFolder', folder: { ...dmg, name: 'Hitters' } });
+    expect(d.folders.find((f) => f.id === dmg.id)?.name).toBe('Hitters');
+    d = petReducer(d, { type: 'deleteFolder', id: dmg.id });
+    expect(d.folders.map((f) => f.name)).toEqual(['hatching']);
+    expect(d.pets.find((p) => p.id === 'a')?.folder).toBeUndefined();
+    expect(names(NO_FOLDER)).toEqual(['A', 'B']);
+  });
+
+  it('a pet whose folder is missing counts as having none', () => {
+    const p = newPet({ folder: 'folder-gone' });
+    expect(inFolder(p, NO_FOLDER, [])).toBe(true);
+    expect(inFolder(p, 'folder-gone', [])).toBe(true); // still tagged; the page falls back to all pets
+  });
+
+  it('keeps folders in backups and older saves get none', () => {
+    const f = newFolder('Resist', '#56b6e8');
+    let d = petReducer(data(), { type: 'saveFolder', folder: f });
+    d = petReducer(d, { type: 'savePet', pet: newPet({ id: 'p', folder: f.id }) });
+    const back = fixPetData(JSON.parse(JSON.stringify(d)));
+    expect(back.folders).toEqual([f]);
+    expect(back.pets[0].folder).toBe(f.id);
+    expect(fixPetData({ pets: [] }).folders).toEqual([]);
+    expect(mergePetData(emptyPetData(), back).folders).toEqual([f]);
   });
 });

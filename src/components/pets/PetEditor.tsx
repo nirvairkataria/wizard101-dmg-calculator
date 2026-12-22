@@ -3,7 +3,7 @@ import { cardCatalog, type CardInfo } from '../../data/cards';
 import { MAX_STATS, PET_STATS, STAT_LABEL, describeTalent, statMax, type PetStats, type PetTalent } from '../../data/petTalents';
 import { SCHOOL_INFO } from '../../data/schools';
 import {
-  AGE_LABEL, PET_AGES, PLACES, PLACE_LABEL, cardsForType, customTalentId, houseNames, schoolOfType, talentOf, talentSlots,
+  AGE_LABEL, FOLDER_COLORS, PET_AGES, PLACES, PLACE_LABEL, cardsForType, customTalentId, houseNames, newFolder, schoolOfType, sortFolders, talentOf, talentSlots,
   type CustomTalent, type Pet, type PetItemCard,
 } from '../../engine/pets';
 import { SCHOOLS, type School } from '../../engine/types';
@@ -55,6 +55,17 @@ export function PetEditor({ pet: start, isNew, onClose }: { pet: Pet; isNew: boo
   const [cardsFilled, setCardsFilled] = useState(false);
   const [showPool, setShowPool] = useState(!!start.pool?.length);
   const [showDerby, setShowDerby] = useState(start.derby.length > 0);
+  const [newFolderName, setNewFolderName] = useState<string | null>(null);
+  const folders = sortFolders(data.folders);
+  const addFolder = () => {
+    const name = newFolderName?.trim();
+    if (!name) return setNewFolderName(null);
+    const existing = data.folders.find((f) => f.name.toLowerCase() === name.toLowerCase());
+    const f = existing ?? newFolder(name, FOLDER_COLORS[data.folders.length % FOLDER_COLORS.length]);
+    if (!existing) dispatch({ type: 'saveFolder', folder: f });
+    set({ folder: f.id });
+    setNewFolderName(null);
+  };
   const set = (p: Partial<Pet>) => setPet((cur) => ({ ...cur, ...p }));
 
   useEffect(() => {
@@ -187,6 +198,23 @@ export function PetEditor({ pet: start, isNew, onClose }: { pet: Pet; isNew: boo
         <div className="pet-form">
           <div className="row gap wrap">
             <label className="field grow"><span>Name</span><input value={pet.name} placeholder="e.g. Sparky" onChange={(e) => set({ name: e.target.value })} autoFocus={isNew} /></label>
+            <label className="field"><span>Folder</span>
+              {newFolderName !== null
+                ? (
+                  <span className="row gap">
+                    <input value={newFolderName} autoFocus placeholder="New folder name" aria-label="New folder name" onChange={(e) => setNewFolderName(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addFolder(); } if (e.key === 'Escape') { e.stopPropagation(); setNewFolderName(null); } }} />
+                    <button className="small" onClick={addFolder}>Add</button>
+                  </span>
+                )
+                : (
+                  <select value={pet.folder && folders.some((f) => f.id === pet.folder) ? pet.folder : ''} onChange={(e) => (e.target.value === '__new__' ? setNewFolderName('') : set({ folder: e.target.value || undefined }))}>
+                    <option value="">No folder</option>
+                    {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                    <option value="__new__">+ New folder…</option>
+                  </select>
+                )}
+            </label>
             <label className="field"><span>Age</span>
               <select value={pet.age} onChange={(e) => set({ age: e.target.value as Pet['age'] })}>{PET_AGES.map((a) => <option key={a} value={a}>{AGE_LABEL[a]}</option>)}</select>
             </label>

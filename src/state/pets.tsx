@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
-import { emptyPetData, fixPetData, mergePetData, rememberCards, type CustomTalent, type Pet, type PetData } from '../engine/pets';
+import { emptyPetData, fixPetData, mergePetData, rememberCards, type CustomTalent, type Pet, type PetData, type PetFolder } from '../engine/pets';
 import type { School } from '../engine/types';
 
 export type PetAction =
@@ -12,6 +12,11 @@ export type PetAction =
   | { type: 'deleteTalent'; id: string }
   | { type: 'talentNote'; id: string; text: string }
   | { type: 'addType'; name: string; school: School | null }
+  | { type: 'saveFolder'; folder: PetFolder }
+  /** The pets in it stay, without a folder. */
+  | { type: 'deleteFolder'; id: string }
+  /** Put pets in a folder (null: take them out of their folder). */
+  | { type: 'moveToFolder'; ids: string[]; folder: string | null }
   | { type: 'import'; data: PetData; replace: boolean };
 
 export const PET_KEY = 'w101-pets:v1';
@@ -54,6 +59,19 @@ export function petReducer(s: PetData, a: PetAction): PetData {
       const name = a.name.trim();
       if (!name || s.customTypes.some((t) => t.name.toLowerCase() === name.toLowerCase())) return s;
       return { ...s, customTypes: [...s.customTypes, { name, school: a.school }].sort((x, y) => x.name.localeCompare(y.name)) };
+    }
+    case 'saveFolder': {
+      const name = a.folder.name.trim();
+      if (!name) return s;
+      const folder = { ...a.folder, name };
+      const i = s.folders.findIndex((f) => f.id === folder.id);
+      return { ...s, folders: i < 0 ? [...s.folders, folder] : s.folders.map((f, j) => (j === i ? folder : f)) };
+    }
+    case 'deleteFolder':
+      return { ...s, folders: s.folders.filter((f) => f.id !== a.id), pets: s.pets.map((p) => (p.folder === a.id ? { ...p, folder: undefined } : p)) };
+    case 'moveToFolder': {
+      const now = Date.now();
+      return { ...s, pets: s.pets.map((p) => (a.ids.includes(p.id) ? { ...p, folder: a.folder ?? undefined, updated: now } : p)) };
     }
     case 'import': return a.replace ? fixPetData(a.data) : mergePetData(s, fixPetData(a.data));
   }

@@ -75,6 +75,10 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     A talent that isn't listed can be added with your own description, and you can write a note on any listed one.
   * Item cards are picked from the spell list or typed in. There's no open list of which cards each pet type
     gives, so the app remembers your cards per type and fills them in for your next pet of that type.
+  * **Folders**: make your own folders (e.g. Damage, Resist, Hatching) with any name and colour, then put
+    pets in them from the pet's editor, by dragging rows onto a folder tab, or by selecting pets and using
+    Move to folder. Each pet is in one folder at most. Click a folder tab to see only its pets. Deleting a
+    folder keeps its pets, just without a folder.
   * The table searches and filters by text, talents (all of them), item card, school, type, age and place,
     including one house. It sorts by column, and you can select pets to move or delete them in bulk.
   * The **Talent list** shows every talent with what it does, the formula, and how many of your pets have it.

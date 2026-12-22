@@ -48,6 +48,8 @@ export interface Pet {
   location: PetLocation;
   notes: string;
   favorite?: boolean;
+  /** The folder it's in (folder id), if any. */
+  folder?: string;
   created: number;
   updated: number;
 }
@@ -61,8 +63,18 @@ export interface CustomTalent {
   school: School | null;
 }
 
+/** A group of pets you name yourself, e.g. "Damage" or "Hatching". */
+export interface PetFolder {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export const FOLDER_COLORS = ['#e8c46a', '#e8572a', '#56b6e8', '#a46ee6', '#4fbf5b', '#d29a5a', '#e66aa8', '#8f8f9c'];
+
 export interface PetData {
   pets: Pet[];
+  folders: PetFolder[];
   customTalents: CustomTalent[];
   /** Your descriptions for listed talents that have none (talent id → text). */
   talentNotes: Record<string, string>;
@@ -72,7 +84,7 @@ export interface PetData {
   typeCards: Record<string, PetItemCard[]>;
 }
 
-export const emptyPetData = (): PetData => ({ pets: [], customTalents: [], talentNotes: {}, customTypes: [], typeCards: {} });
+export const emptyPetData = (): PetData => ({ pets: [], folders: [], customTalents: [], talentNotes: {}, customTypes: [], typeCards: {} });
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -82,6 +94,25 @@ export function newPet(p: Partial<Pet> = {}): Pet {
 }
 
 export const customTalentId = () => 'ct:' + uid();
+export const newFolder = (name: string, color: string): PetFolder => ({ id: 'folder-' + uid(), name: name.trim(), color });
+
+/** The folder view: every pet, pets without a folder, or one folder. */
+export type FolderView = 'all' | 'none' | string;
+export const ALL = 'all';
+export const NO_FOLDER = 'none';
+
+export function inFolder(p: Pet, view: FolderView, folders: PetFolder[]): boolean {
+  if (view === ALL) return true;
+  // A pet whose folder was removed counts as having none.
+  const has = !!p.folder && folders.some((f) => f.id === p.folder);
+  return view === NO_FOLDER ? !has : p.folder === view;
+}
+
+export const folderOf = (p: Pet, folders: PetFolder[]) => (p.folder ? folders.find((f) => f.id === p.folder) : undefined);
+
+export function sortFolders(folders: PetFolder[]): PetFolder[] {
+  return [...folders].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
 
 /** Look a talent up: the list first, then your own talents. Unknown ids stay visible as their id. */
 export function talentOf(id: string, data: Pick<PetData, 'customTalents' | 'talentNotes'>): PetTalent {
@@ -147,15 +178,16 @@ export function petTalentIds(p: Pet, pool = false): string[] {
 }
 
 /** Everything the free-text search looks through. */
-export function petHaystack(p: Pet, data: Pick<PetData, 'customTalents' | 'talentNotes'>): string {
+export function petHaystack(p: Pet, data: Pick<PetData, 'customTalents' | 'talentNotes'> & { folders?: PetFolder[] }): string {
   const talents = [...petTalentIds(p, true)].map((id) => {
     const t = talentOf(id, data);
     return `${t.name} ${t.family ?? ''}`;
   });
-  return [p.name, p.type, p.school ?? '', AGE_LABEL[p.age], locationLabel(p.location), p.location.detail ?? '', p.notes, ...talents, ...p.cards.map((c) => c.name)].join(' ').toLowerCase();
+  const folder = data.folders && folderOf(p, data.folders);
+  return [p.name, p.type, folder?.name ?? '', p.school ?? '', AGE_LABEL[p.age], locationLabel(p.location), p.location.detail ?? '', p.notes, ...talents, ...p.cards.map((c) => c.name)].join(' ').toLowerCase();
 }
 
-export function matchPet(p: Pet, f: PetFilter, data: Pick<PetData, 'customTalents' | 'talentNotes'>): boolean {
+export function matchPet(p: Pet, f: PetFilter, data: Pick<PetData, 'customTalents' | 'talentNotes'> & { folders?: PetFolder[] }): boolean {
   if (f.favorites && !p.favorite) return false;
   if (f.school === 'none' ? p.school !== null : f.school !== 'any' && p.school !== f.school) return false;
   if (f.age !== 'any' && p.age !== f.age) return false;
@@ -225,8 +257,12 @@ export function fixPetData(raw: unknown): PetData {
       age: PET_AGES.includes(p.age as PetAge) ? p.age : base.age,
     } as Pet;
   }) : [];
+  const folders = Array.isArray(d.folders)
+    ? d.folders.filter((x) => x && typeof x.id === 'string' && typeof x.name === 'string').map((x, i) => ({ id: x.id, name: x.name, color: typeof x.color === 'string' ? x.color : FOLDER_COLORS[i % FOLDER_COLORS.length] }))
+    : [];
   return {
     pets,
+    folders,
     customTalents: Array.isArray(d.customTalents) ? d.customTalents : [],
     talentNotes: d.talentNotes && typeof d.talentNotes === 'object' ? d.talentNotes : {},
     customTypes: Array.isArray(d.customTypes) ? d.customTypes : [],
@@ -239,6 +275,7 @@ export function mergePetData(cur: PetData, add: PetData): PetData {
   const byId = <T extends { id: string }>(a: T[], b: T[]) => [...a.filter((x) => !b.some((y) => y.id === x.id)), ...b];
   return {
     pets: byId(cur.pets, add.pets),
+    folders: byId(cur.folders, add.folders),
     customTalents: byId(cur.customTalents, add.customTalents),
     talentNotes: { ...cur.talentNotes, ...add.talentNotes },
     customTypes: [...cur.customTypes.filter((t) => !add.customTypes.some((u) => u.name.toLowerCase() === t.name.toLowerCase())), ...add.customTypes],

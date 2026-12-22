@@ -545,3 +545,22 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
 .mini-link { font-size: 12px; color: #9bc4ff; margin-left: 4px; }
 .user-note { color: var(--gold); font-size: 12px; }
 .note-edit { display: flex; flex-direction: column; gap: 4px; }
+
+/* Pet folders */
+.folder-bar { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 2px; }
+.folder-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.folder-tab { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 10px; border-radius: 8px; background: transparent; border-color: var(--line); }
+.folder-tab .n { font-size: 11px; color: var(--muted); background: var(--panel-2); border-radius: 8px; padding: 0 6px; }
+.folder-tab.on { border-color: var(--c, var(--gold)); background: color-mix(in srgb, var(--c, var(--gold)) 15%, transparent); color: var(--text); }
+.folder-tab.muted { color: var(--muted); }
+.folder-tab.add { border-style: dashed; color: var(--muted); }
+.folder-tab.drop { outline: 2px dashed var(--c, var(--gold)); outline-offset: 1px; background: color-mix(in srgb, var(--c, var(--gold)) 25%, transparent); }
+.folder-dot { width: 9px; height: 9px; border-radius: 2px; background: var(--c); flex: none; }
+.folder-form input { padding: 5px 8px; min-width: 200px; }
+.swatches { display: inline-flex; gap: 4px; }
+.swatch { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+.swatch.on { border-color: var(--text); }
+.folder-actions .hint { margin: 0; }
+.folder-tag { display: inline-block; margin-left: 6px; font-size: 10px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--c); color: var(--c); vertical-align: middle; white-space: nowrap; }
+.bulk-bar .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
+.pet-table tbody tr[draggable] { cursor: grab; }
