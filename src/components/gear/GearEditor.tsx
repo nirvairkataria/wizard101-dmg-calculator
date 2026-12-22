@@ -3,7 +3,7 @@ import { cardCatalog, type CardInfo } from '../../data/cards';
 import { SCHOOL_INFO } from '../../data/schools';
 import { FOLDER_COLORS, newFolder, sortFolders, withFolder } from '../../engine/folders';
 import {
-  GEAR_PLACES, GEAR_PLACE_LABEL, GEAR_SLOTS, GEAR_STATS, SLOT_LABEL, STAT_INFO, inHouse,
+  GEAR_PLACES, GEAR_PLACE_LABEL, GEAR_SLOTS, GEAR_STATS, SLOT_LABEL, STAT_INFO, inHouse, statText,
   type GearItem, type GearStat, type GearStatKey,
 } from '../../engine/gear';
 import type { PetItemCard } from '../../engine/pets';
@@ -12,7 +12,40 @@ import { useGear } from '../../state/gear';
 import { useStore } from '../../state/store';
 import { AccountSelect, CharacterSelect } from '../Characters';
 import { SearchSelect, type Option } from '../SearchSelect';
+import { gearTags, loadGearDb, type GearDbItem } from '../../engine/gearDb';
 import { Num, SchoolIcon } from '../common';
+
+/** Search the built-in gear list; picking a piece fills in its slot, school, level, stats and sockets. */
+function GearListPick({ onPick }: { onPick: (g: GearDbItem) => void }) {
+  const [db, setDb] = useState<GearDbItem[] | null>(null);
+  const [err, setErr] = useState('');
+  const load = () => { if (!db) loadGearDb().then(setDb, () => setErr('Couldn’t load the gear list. Check your connection.')); };
+  const options: Option<GearDbItem>[] = useMemo(() => (db ?? []).map((g, i) => ({
+    key: String(i),
+    label: g.name,
+    search: `${SLOT_LABEL[g.slot]} ${g.school ?? 'any'} ${g.level ? `level ${g.level}` : ''} ${gearTags(g).join(' ')}`,
+    value: g,
+  })), [db]);
+  return (
+    <div className="field gear-list-pick">
+      <span>Find it in the gear list <span className="hint">about 46,000 pieces: type a name, slot or school, e.g. “dragoon hat”</span></span>
+      <SearchSelect options={options} onSelect={onPick} onOpen={load} limit={60} placeholder="Search the gear list…"
+        emptyText={db ? 'No matches' : err || 'Loading the gear list…'}
+        renderOption={(o) => {
+          const g = o.value;
+          const top = g.stats.slice(0, 5).map(statText).join(', ');
+          return (
+            <span className="opt-row">
+              {g.school ? <SchoolIcon school={g.school} size={14} /> : <span className="icon-gap" />}
+              <span className="opt-name">{g.name}</span>
+              <span className="opt-meta">{[SLOT_LABEL[g.slot], g.level ? `Lv ${g.level}` : '', top, ...gearTags(g)].filter(Boolean).join(' · ')}</span>
+            </span>
+          );
+        }} />
+      {err && <p className="warn-text">{err}</p>}
+    </div>
+  );
+}
 
 function StatRow({ s, onChange, onRemove }: { s: GearStat; onChange: (s: GearStat) => void; onRemove: () => void }) {
   const info = STAT_INFO[s.stat];
@@ -47,6 +80,11 @@ export function GearEditor({ item: start, isNew, houses, names, onClose }: {
   const { state } = useStore();
   const [item, setItem] = useState<GearItem>(start);
   const [newFolderName, setNewFolderName] = useState<string | null>(null);
+  const [fromList, setFromList] = useState(false);
+  const pick = (g: GearDbItem) => {
+    setItem((cur) => ({ ...cur, name: g.name, slot: g.slot, school: g.school, level: g.level, stats: g.stats.map((x) => ({ ...x })), sockets: g.sockets || undefined }));
+    setFromList(true);
+  };
   const set = (p: Partial<GearItem>) => setItem((cur) => ({ ...cur, ...p }));
   const setLoc = (p: Partial<GearItem['location']>) => setItem((cur) => ({ ...cur, location: { ...cur.location, ...p } }));
   const folders = sortFolders(gear.folders);
@@ -106,6 +144,8 @@ export function GearEditor({ item: start, isNew, houses, names, onClose }: {
         </div>
 
         <div className="pet-form">
+          <GearListPick onPick={pick} />
+          {fromList && <p className="hint">Filled in from the gear list. Level-scaling gear comes in many versions, so check the stats match yours.</p>}
           <div className="row gap wrap">
             <label className="field grow"><span>Name</span>
               <input value={item.name} list="gear-names" placeholder="e.g. Hat of the Shrouded Fog" autoFocus={isNew} onChange={(e) => set({ name: e.target.value })} />

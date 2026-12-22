@@ -99,7 +99,13 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   where it is: a character's Backpack or Bank, Equipped, a **Gear Vault** or **On House** (with the house's
   name), the **Shared Bank** of an account (shared by all its characters), or Other. Folders, search, filters
   (slot, school, stats with all/any, item card, character, place and house), bulk moves and backups work as on
-  the Pets tab. There's no open, licensed gear database, so gear is typed in.
+  the Pets tab. **Find it in the gear list** searches about 46,000 pieces of gear by name, slot or school, and
+  picking one fills in its slot, school, level, stats and sockets. Level-scaling gear has a version per tier, so
+  pick the one whose stats match yours.
+  * The gear list comes from [wisewiz101](https://github.com/MarsGetsGitty/wisewiz101), which extracts gear
+    from Wizard101's game files. Its stats are converted to in-game values with the formula documented there
+    (percentages: raw − 99, flat stats: raw + 1). `scripts/gen_gear_db.py` rebuilds `src/data/gearDb.ts` from
+    its `gear_database.json`. The project has no license yet; the list will be removed if its author asks.
 * **Backup & sync** (Settings & backup tab): one backup file with everything (characters, decks, spells,
   enemies, presets, pets and gear), or **Google Drive sync** to use the same data on several PCs. Sync keeps a
   file in the app's own hidden folder in your Drive (it can't see your other files), saves a few seconds after

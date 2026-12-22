@@ -13,7 +13,7 @@ export interface Option<T> {
 }
 
 /** Searchable dropdown (combobox) with keyboard navigation. */
-export function SearchSelect<T>({ options, leadOptions, extraOptions, onSelect, placeholder, clearOnSelect = true, autoFocus }: {
+export function SearchSelect<T>({ options, leadOptions, extraOptions, onSelect, placeholder, clearOnSelect = true, autoFocus, limit, renderOption, onOpen, emptyText }: {
   options: Option<T>[];
   /** Listed first while nothing is typed (e.g. the cards in your deck); hidden once you search. */
   leadOptions?: Option<T>[];
@@ -23,6 +23,13 @@ export function SearchSelect<T>({ options, leadOptions, extraOptions, onSelect, 
   placeholder?: string;
   clearOnSelect?: boolean;
   autoFocus?: boolean;
+  /** Show at most this many matches (for very long lists). */
+  limit?: number;
+  /** Draws an option that has no render of its own (cheaper than building thousands up front). */
+  renderOption?: (o: Option<T>) => ReactNode;
+  /** Called when the list opens (e.g. to load the options). */
+  onOpen?: () => void;
+  emptyText?: string;
 }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -48,7 +55,10 @@ export function SearchSelect<T>({ options, leadOptions, extraOptions, onSelect, 
     return [...matches, ...(extraOptions?.(q) ?? [])];
   }, [q, options, leadOptions, extraOptions]);
 
+  const shown = limit && filtered.length > limit ? filtered.slice(0, limit) : filtered;
+  const more = filtered.length - shown.length;
   useEffect(() => setActive(0), [q]);
+  useEffect(() => { if (open) onOpen?.(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const close = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener('mousedown', close);
@@ -75,9 +85,9 @@ export function SearchSelect<T>({ options, leadOptions, extraOptions, onSelect, 
         onFocus={() => setOpen(true)}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((i) => Math.min(i + 1, filtered.length - 1)); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((i) => Math.min(i + 1, shown.length - 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
-          else if (e.key === 'Enter' && open && filtered[active]) { e.preventDefault(); choose(filtered[active]); }
+          else if (e.key === 'Enter' && open && shown[active]) { e.preventDefault(); choose(shown[active]); }
           else if (e.key === 'Escape') setOpen(false);
         }}
         role="combobox"
@@ -85,8 +95,8 @@ export function SearchSelect<T>({ options, leadOptions, extraOptions, onSelect, 
       />
       {open && (
         <ul className="search-options" ref={list} role="listbox">
-          {filtered.length === 0 && <li className="empty">No matches</li>}
-          {filtered.map((o, i) => {
+          {shown.length === 0 && <li className="empty">{emptyText ?? 'No matches'}</li>}
+          {shown.map((o, i) => {
             const header = o.group && o.group !== lastGroup && (!q || o.pinnedGroup) ? o.group : null;
             lastGroup = o.group;
             return (
@@ -100,11 +110,12 @@ export function SearchSelect<T>({ options, leadOptions, extraOptions, onSelect, 
                   onMouseEnter={() => setActive(i)}
                   onMouseDown={(e) => { e.preventDefault(); choose(o); }}
                 >
-                  {o.render ?? o.label}
+                  {o.render ?? renderOption?.(o) ?? o.label}
                 </div>
               </li>
             );
           })}
+          {more > 0 && <li className="empty">{more.toLocaleString()} more: keep typing to narrow it down</li>}
         </ul>
       )}
     </div>

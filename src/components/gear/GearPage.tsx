@@ -305,6 +305,10 @@ function GearInner() {
           </>
         )}
       </section>
+      <p className="hint credits">
+        The gear list (about 46,000 pieces with their stats) comes from <a href="https://github.com/MarsGetsGitty/wisewiz101" target="_blank" rel="noreferrer">wisewiz101</a>,
+        which reads it from Wizard101’s game files. It may miss newer gear or gear from areas its author hadn’t loaded, so check stats against the game.
+      </p>
       {editing && <GearEditor key={editing.item.id} item={editing.item} isNew={editing.isNew} houses={houses} names={names} onClose={() => setEditing(null)} />}
     </div>
   );

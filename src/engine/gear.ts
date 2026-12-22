@@ -27,7 +27,7 @@ export interface GearLocation {
 
 /** Stats gear can give. Most can be for one school or all of them. */
 export const GEAR_STATS = [
-  'damage', 'flatDamage', 'resist', 'flatResist', 'accuracy', 'critical', 'block', 'pierce', 'health', 'mana',
+  'damage', 'flatDamage', 'resist', 'flatResist', 'accuracy', 'critical', 'block', 'pierce', 'health', 'mana', 'energy',
   'pipChance', 'powerPip', 'shadowPip', 'archmastery', 'pipConversion', 'outgoingHeal', 'incomingHeal', 'stunResist', 'fishingLuck', 'other',
 ] as const;
 export type GearStatKey = (typeof GEAR_STATS)[number];
@@ -42,6 +42,7 @@ export const STAT_INFO: Record<GearStatKey, { label: string; pct?: boolean; scho
   pierce: { label: 'Pierce', pct: true, school: true },
   health: { label: 'Health' },
   mana: { label: 'Mana' },
+  energy: { label: 'Energy' },
   pipChance: { label: 'Pip chance', pct: true },
   powerPip: { label: 'Power pip chance', pct: true },
   shadowPip: { label: 'Shadow pip rating' },
