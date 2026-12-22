@@ -1,0 +1,219 @@
+[
+ {
+  "name": "Buff Minion",
+  "school": "myth",
+  "pips": 0,
+  "text": "+45% to next spell for Minion Only (charm)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Dissipate",
+  "school": "storm",
+  "pips": 2,
+  "text": "Dispel next outgoing spell (charm)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Drain Health",
+  "school": "life",
+  "pips": 1,
+  "text": "Sacrifice Minion for 500 (damage)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Draw Health",
+  "school": "ice",
+  "pips": 1,
+  "text": "Sacrifice Minion for 400 (damage)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Draw Power",
+  "school": "myth",
+  "pips": 0,
+  "text": "Sacrifice Minion for 3 Pips (damage)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Jade Oni",
+  "school": "balance",
+  "pips": 5,
+  "text": "430 - 510 (damage)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Leperchaun",
+  "school": "death",
+  "pips": 2,
+  "text": "160 - 200 (damage)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Melt",
+  "school": "ice",
+  "pips": 2,
+  "text": "Dispel next outgoing spell (charm)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Mend Minion",
+  "school": "myth",
+  "pips": 1,
+  "text": "400 for Minion Only (healing)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Mutate Blaze Beetle",
+  "school": "sun",
+  "pips": 0,
+  "text": "Mutate Frost Beetle into Blaze Beetle (enchantment)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Mutate Frost Cat",
+  "school": "sun",
+  "pips": 0,
+  "text": "Mutate Fire Cat into Frost Cat (enchantment)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Mutate Ice Elf",
+  "school": "sun",
+  "pips": 0,
+  "text": "Mutate Fire Elf into Ice Elf (enchantment)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Mutate Jolted Snowman",
+  "school": "sun",
+  "pips": 0,
+  "text": "Mutate Evil Snowman into Jolted Snowman (enchantment)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Mutate Lightning Elf",
+  "school": "sun",
+  "pips": 0,
+  "text": "Mutate Fire Elf into Lightning Elf (enchantment)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Mutate Magma Man",
+  "school": "sun",
+  "pips": 0,
+  "text": "Mutate Evil Snowman into Magma Man (enchantment)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Mutate Rain Beetle",
+  "school": "sun",
+  "pips": 0,
+  "text": "Mutate Frost Beetle into Rain Beetle (enchantment)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Mutate Storm Cat",
+  "school": "sun",
+  "pips": 3,
+  "text": "Mutate Fire Cat into Storm Cat (enchantment)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Ninja Pig",
+  "school": "myth",
+  "pips": 5,
+  "text": "640 (damage)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Quench",
+  "school": "fire",
+  "pips": 2,
+  "text": "Dispel next outgoing spell (charm)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Sap Health",
+  "school": "balance",
+  "pips": 1,
+  "text": "Sacrifice Minion for 550 (damage)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Sap Power",
+  "school": "storm",
+  "pips": 1,
+  "text": "Sacrifice Minion for 4 Pips (damage)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Shield Minion",
+  "school": "myth",
+  "pips": 0,
+  "text": "-75% to next spell for Minion Only (ward)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Steal Health",
+  "school": "death",
+  "pips": 1,
+  "text": "Steal 350 from Minion",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Storm Hound",
+  "school": "storm",
+  "pips": "X",
+  "text": "120 (damage)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Take Power",
+  "school": "fire",
+  "pips": 1,
+  "text": "Sacrifice Minion for 4 Pips (damage)",
+  "from": "Fandom wiki"
+ },
+ {
+  "name": "Aegis",
+  "school": "sun",
+  "pips": 0,
+  "text": "Enchantment: protects a positive charm or ward from being removed",
+  "from": "Final Bastion guide"
+ },
+ {
+  "name": "Indemnity",
+  "school": "sun",
+  "pips": 0,
+  "text": "Enchantment: protects a negative charm or ward from being removed",
+  "from": "Final Bastion guide"
+ },
+ {
+  "name": "Epic",
+  "school": "sun",
+  "pips": 0,
+  "text": "Enchantment: adds damage to a damage spell",
+  "from": "pack / Bazaar"
+ },
+ {
+  "name": "Mass Feint",
+  "school": "death",
+  "text": "Feint on every enemy",
+  "from": "pack / Bazaar"
+ },
+ {
+  "name": "Polymorph Cat Bandit",
+  "school": "moon",
+  "from": "Central wiki Moon Treasure Cards"
+ },
+ {
+  "name": "Polymorph Gobbler",
+  "school": "moon",
+  "from": "Central wiki Moon Treasure Cards"
+ },
+ {
+  "name": "Polymorph Mander",
+  "school": "moon",
+  "from": "Central wiki Moon Treasure Cards"
+ }
+]

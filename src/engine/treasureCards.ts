@@ -1,13 +1,15 @@
 import type { BuffDef, SpellDef } from './types';
 
-/** A card's school as Treasure Cards show it ('other' = gardening, teleports, or not known yet). */
-export type TcSchool = 'fire' | 'ice' | 'storm' | 'myth' | 'life' | 'death' | 'balance' | 'sun' | 'moon' | 'star' | 'shadow' | 'other';
+/** A card's school as Treasure Cards show it ('other' = teleports and the like, or not known yet). */
+export type TcSchool =
+  | 'fire' | 'ice' | 'storm' | 'myth' | 'life' | 'death' | 'balance' | 'sun' | 'moon' | 'star' | 'shadow'
+  | 'cantrip' | 'gardening' | 'other';
 
-export const TC_SCHOOLS: TcSchool[] = ['fire', 'ice', 'storm', 'myth', 'life', 'death', 'balance', 'sun', 'moon', 'star', 'shadow', 'other'];
+export const TC_SCHOOLS: TcSchool[] = ['fire', 'ice', 'storm', 'myth', 'life', 'death', 'balance', 'sun', 'moon', 'star', 'shadow', 'cantrip', 'gardening', 'other'];
 
 export const TC_SCHOOL_LABEL: Record<TcSchool, string> = {
   fire: 'Fire', ice: 'Ice', storm: 'Storm', myth: 'Myth', life: 'Life', death: 'Death', balance: 'Balance',
-  sun: 'Sun', moon: 'Moon', star: 'Star', shadow: 'Shadow', other: 'Other',
+  sun: 'Sun', moon: 'Moon', star: 'Star', shadow: 'Shadow', cantrip: 'Cantrip', gardening: 'Gardening', other: 'Other',
 };
 
 /** One Treasure Card (one variant of it) the tracker knows. */
@@ -47,7 +49,7 @@ export function variantLabel(v: string): string {
 }
 
 const SCHOOL_OF: Record<string, TcSchool> = { astral: 'star' };
-const toTc = (s: string): TcSchool => (SCHOOL_OF[s] ?? (s as TcSchool));
+const toTc = (s: string): TcSchool => SCHOOL_OF[s] ?? ((TC_SCHOOLS as string[]).includes(s) ? (s as TcSchool) : 'other');
 
 function spellText(s: SpellDef): string {
   const parts: string[] = [];
@@ -65,6 +67,16 @@ function buffText(b: BuffDef): string {
 }
 
 /**
+ * A variant named after a school is that school's version (O'Leary Charlatan (Death), Dragonblade (Sun +30%)).
+ * Not for Mutate (a Sun spell whichever school it turns a spell into) or Polymorph (Moon).
+ */
+function variantSchool(name: string, variant?: string): TcSchool | undefined {
+  if (!variant || /^(Mutate|Polymorph) /.test(name)) return undefined;
+  const m = variant.match(/^(Fire|Ice|Storm|Myth|Life|Death|Balance|Sun|Moon|Star|Shadow)\b/);
+  return m ? (m[1].toLowerCase() as TcSchool) : undefined;
+}
+
+/**
  * Every card the tracker can pick: the wiki's dropped Treasure Cards (school and text filled from the
  * app's spell list where it has them), then the app's other spells and charms, then your own cards.
  */
@@ -74,7 +86,7 @@ export function buildCatalog(rows: string, spells: SpellDef[], buffs: BuffDef[],
   const out: TcDef[] = [];
   const names = new Set<string>();
   for (const line of rows.split('\n')) {
-    const [name, variant, school, drops] = line.split('|');
+    const [name, variant, school, drops, pips, text] = line.split('|');
     if (!name) continue;
     const sp = spell.get(name.toLowerCase());
     const bf = buff.get(name.toLowerCase());
@@ -83,9 +95,9 @@ export function buildCatalog(rows: string, spells: SpellDef[], buffs: BuffDef[],
       key: tcKey(name, variant),
       name,
       ...(variant ? { variant } : {}),
-      school: school ? toTc(school) : sp ? toTc(sp.school) : bf ? toTc(bf.castSchool) : 'other',
-      ...(sp ? { pips: sp.pips } : {}),
-      ...(sp || bf ? { text: sp ? spellText(sp) : buffText(bf!) } : {}),
+      school: variantSchool(name, variant) ?? (school ? toTc(school) : sp ? toTc(sp.school) : bf ? toTc(bf.castSchool) : 'other'),
+      ...(sp ? { pips: sp.pips } : pips ? { pips: pips === 'X' ? ('X' as const) : Number(pips) } : {}),
+      ...(sp || bf ? { text: sp ? spellText(sp) : buffText(bf!) } : text ? { text } : {}),
       kind: 'dropped',
       drops: Number(drops) || 0,
     });

@@ -22,6 +22,15 @@ describe('Treasure Card list', () => {
     expect(find('Mutate Kraken (Sun)').school).toBe('sun');
     expect(find('Polymorph Jaguar').school).toBe('moon');
     expect(catalog.some((c) => c.kind === 'spell')).toBe(true);
+    // Gardening and cantrip cards, school-named variants, and pack/older cards from tc_extra.json
+    expect(find('Baby Sunbird').school).toBe('gardening');
+    expect(find('Dual Strike 2').school).toBe('cantrip');
+    expect(find("O'Leary Charlatan (Death)").school).toBe('death');
+    expect(find("O'Leary Charlatan (Storm)").school).toBe('storm');
+    expect(find('Epic')).toMatchObject({ school: 'sun', pips: 0, kind: 'dropped' });
+    expect(find('Mutate Storm Cat')).toMatchObject({ school: 'sun', pips: 3 });
+    expect(find('Sap Health').text).toContain('Sacrifice Minion');
+    expect(dropped.filter((c) => c.school === 'other').length).toBeLessThan(25);
     expect(variantLabel('Tier 2b')).toBe('Tier 2b (spellement upgrade)');
     expect(variantLabel('345-405')).toBe('345-405 damage version');
     expect(variantLabel("Wyvern's Hoard Pack")).toBe("from the Wyvern's Hoard Pack");

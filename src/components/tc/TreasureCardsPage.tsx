@@ -15,20 +15,22 @@ import { SearchSelect, type Option } from '../SearchSelect';
 
 const COLOR: Record<TcSchool, string> = {
   ...Object.fromEntries(Object.entries(SCHOOL_INFO).map(([k, v]) => [k, v.color])) as Record<string, string>,
-  sun: '#f2b233', moon: '#9fb3d9', star: CAST_SCHOOL_COLOR.astral, shadow: CAST_SCHOOL_COLOR.shadow, other: '#8a8a8a',
+  sun: '#f2b233', moon: '#9fb3d9', star: CAST_SCHOOL_COLOR.astral, shadow: CAST_SCHOOL_COLOR.shadow, cantrip: '#c58be0', gardening: '#6fbf5a', other: '#8a8a8a',
 } as Record<TcSchool, string>;
 
 function TcIcon({ school, size = 18 }: { school: TcSchool; size?: number }) {
-  return <Icon name={school === 'other' ? 'universal' : school} size={size} color={COLOR[school]} title={TC_SCHOOL_LABEL[school]} />;
+  return <Icon name={school === 'other' || school === 'cantrip' || school === 'gardening' ? 'universal' : school} size={size} color={COLOR[school]} title={TC_SCHOOL_LABEL[school]} />;
 }
 
 const KIND_LABEL: Record<TcDef['kind'], string> = { dropped: 'Treasure Card', spell: 'Spell list', custom: 'Yours' };
 
+const pipText = (c: TcDef) => (c.pips !== undefined ? `${c.pips} pip${c.pips === 1 ? '' : 's'}` : '');
+
 function meta(c: TcDef): string {
   return [
     TC_SCHOOL_LABEL[c.school],
-    c.pips !== undefined ? `${c.pips} pip${c.pips === 1 ? '' : 's'}` : '',
-    c.variant ? variantLabel(c.variant) : '',
+    pipText(c),
+    c.variant && c.variant !== TC_SCHOOL_LABEL[c.school] ? variantLabel(c.variant) : '',
     c.kind === 'dropped' ? (c.drops ? `dropped by ${c.drops}` : '') : c.kind === 'spell' ? 'from the spell list' : 'your card',
   ].filter(Boolean).join(' · ');
 }
@@ -223,7 +225,7 @@ export default function TreasureCardsPage() {
                     <td>
                       <b>{c.name}</b>{c.variant && <span className="tag" title={variantLabel(c.variant)}>{c.variant}</span>}
                       {c.kind !== 'dropped' && <span className="tag">{KIND_LABEL[c.kind]}</span>}
-                      <div className="hint small">{[TC_SCHOOL_LABEL[c.school], c.pips !== undefined ? `${c.pips} pips` : '', c.text && c.variant && c.kind !== 'custom' ? `base spell: ${c.text}` : c.text].filter(Boolean).join(' · ')}</div>
+                      <div className="hint small">{[TC_SCHOOL_LABEL[c.school], pipText(c), c.text && c.variant && c.kind !== 'custom' ? `base spell: ${c.text}` : c.text].filter(Boolean).join(' · ')}</div>
                     </td>
                     <td className="tc-count">
                       <button className="mini" onClick={() => set(h.key, h.count - 1)} title="Use one">−</button>
@@ -245,7 +247,8 @@ export default function TreasureCardsPage() {
       </section>
       <p className="hint credits">
         The Treasure Card list comes from the drop lists on the <a href="https://wiki.wizard101central.com/" target="_blank" rel="noreferrer">Wizard101 Central wiki</a>,
-        as cached by <a href="https://github.com/Cochonnes/wizard101-companion" target="_blank" rel="noreferrer">wizard101-companion</a>. Cards sold only by vendors or in packs may be missing: add them as your own.
+        as cached by <a href="https://github.com/Cochonnes/wizard101-companion" target="_blank" rel="noreferrer">wizard101-companion</a>, with schools and older cards
+        from the <a href="https://wizard101.fandom.com/" target="_blank" rel="noreferrer">Wizard101 Fandom wiki</a>. Some cards sold only by vendors or in packs may be missing: add them as your own.
       </p>
     </div>
   );
