@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
+import { saveFolder } from '../engine/folders';
 import { emptyPetData, fixPetData, mergePetData, rememberCards, withFolder, type CustomTalent, type Pet, type PetData, type PetFolder } from '../engine/pets';
 import type { School } from '../engine/types';
 
@@ -60,13 +61,7 @@ export function petReducer(s: PetData, a: PetAction): PetData {
       if (!name || s.customTypes.some((t) => t.name.toLowerCase() === name.toLowerCase())) return s;
       return { ...s, customTypes: [...s.customTypes, { name, school: a.school }].sort((x, y) => x.name.localeCompare(y.name)) };
     }
-    case 'saveFolder': {
-      const name = a.folder.name.trim();
-      if (!name) return s;
-      const folder = { ...a.folder, name };
-      const i = s.folders.findIndex((f) => f.id === folder.id);
-      return { ...s, folders: i < 0 ? [...s.folders, folder] : s.folders.map((f, j) => (j === i ? folder : f)) };
-    }
+    case 'saveFolder': return { ...s, folders: saveFolder(s.folders, a.folder) };
     case 'deleteFolder':
       return { ...s, folders: s.folders.filter((f) => f.id !== a.id), pets: s.pets.map((p) => withFolder(p, a.id, false)) };
     case 'folderPets': {

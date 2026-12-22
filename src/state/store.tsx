@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
 import { addManualEffect, applyReconcile, damageOn, emptyBattle, newUid, nextRound, refocus, removeEffect, removeFoeFromBattle, setCastDamage, type BattleState, type Ctx, type ReconcileMods } from '../engine/calc';
 import { defaultEnemy, defaultPlayer, defaultSettings } from '../engine/defaults';
+import { newCharacter, type Character } from '../engine/characters';
 import { effectSide } from '../engine/gambit';
 import { allCards, copiesLeft, fixLoadout, PILES, pileFor, spend, usedKey, type DeckLoadout, type Pile } from '../engine/deck';
 import { HAND_SIZE } from '../engine/draws';
@@ -35,7 +36,12 @@ export interface SpellDraft {
 }
 
 export interface AppState {
+  /** The stats of the character you're playing (a working copy of the active character's). */
   player: PlayerStats;
+  /** Your saved wizards. There's always at least one. */
+  characters: Character[];
+  /** The character whose stats are in use. */
+  activeCharacter: string;
   /** Every enemy in the fight. The one in focus is state.battle.focus (see focusedFoe). */
   foes: Foe[];
   /** Enemies left out of AoE spells (e.g. already defeated). */
@@ -61,6 +67,11 @@ export interface AppState {
 
 export type Action =
   | { type: 'player'; player: PlayerStats }
+  /** Play as another character: their stats go into the calculator. */
+  | { type: 'selectCharacter'; id: string }
+  /** Add or change a character (makes it active when select is set). */
+  | { type: 'saveCharacter'; character: Character; select?: boolean }
+  | { type: 'deleteCharacter'; id: string }
   | { type: 'enemy'; enemy: EnemyStats }
   | { type: 'addFoe'; copy?: boolean }
   | { type: 'removeFoe'; uid: string }
@@ -119,8 +130,9 @@ const fixFoe = (f: Partial<Foe>, uid: string): Foe => {
 
 export function load(): AppState {
   const first = newFoe();
+  const me = newCharacter();
   const base: AppState = {
-    player: defaultPlayer(), foes: [first], aoeSkip: [], settings: defaultSettings(), battle: { ...emptyBattle(), focus: first.uid },
+    player: me.stats, characters: [me], activeCharacter: me.id, foes: [first], aoeSkip: [], settings: defaultSettings(), battle: { ...emptyBattle(), focus: first.uid },
     history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false, deckStats: true,
   };
   try {
@@ -140,6 +152,8 @@ export function load(): AppState {
       aoeSkip: saved.aoeSkip ?? [],
       decks: Array.isArray(saved.decks) ? saved.decks.map(fixLoadout) : [],
       player: { ...base.player, ...saved.player, schools: { ...base.player.schools, ...saved.player?.schools } },
+      characters: Array.isArray(saved.characters) ? saved.characters.filter((c: Partial<Character>) => c && typeof c.id === 'string').map(fixCharacter) : [],
+      activeCharacter: typeof saved.activeCharacter === 'string' ? saved.activeCharacter : '',
       settings: migrateSettings({ ...base.settings, ...saved.settings }, saved.version ?? 1),
       battle: { ...emptyBattle(), ...saved.battle },
       history: [],
@@ -186,8 +200,25 @@ export function focusedFoe(s: Pick<AppState, 'foes' | 'battle'>): Foe {
   return s.foes.find((f) => f.uid === s.battle.focus) ?? s.foes[0];
 }
 
+export function fixCharacter(c: Partial<Character>): Character {
+  const d = defaultPlayer();
+  const st = (c.stats ?? {}) as Partial<PlayerStats>;
+  return { id: c.id ?? newCharacter().id, school: c.school ?? null, ...(c.account ? { account: c.account } : {}), stats: { ...d, ...st, schools: { ...d.schools, ...st.schools } } };
+}
+
+/** There's always a character, and the active one holds the stats in use (older saves get one from their stats). */
+function withCharacters(s: AppState): AppState {
+  if (!s.characters?.length) {
+    const c = newCharacter({ stats: s.player });
+    return { ...s, characters: [c], activeCharacter: c.id };
+  }
+  if (!s.characters.some((c) => c.id === s.activeCharacter)) return { ...s, activeCharacter: s.characters[0].id, player: s.characters[0].stats };
+  return s;
+}
+
 /** Keep the enemy list and the battle's focus in step (after undo, removals, new fights). */
-function normalize(s: AppState): AppState {
+function normalize(s0: AppState): AppState {
+  const s = withCharacters(s0);
   const foes = s.foes.length ? s.foes : [newFoe()];
   let battle = s.battle;
   if (!battle.focus || !foes.some((f) => f.uid === battle.focus)) {
@@ -245,7 +276,22 @@ export function reducer(s: AppState, a: Action): AppState {
 function reduce(s: AppState, a: Action): AppState {
   const b = s.battle;
   switch (a.type) {
-    case 'player': return { ...s, player: a.player };
+    case 'player': return { ...s, player: a.player, characters: s.characters.map((c) => (c.id === s.activeCharacter ? { ...c, stats: a.player } : c)) };
+    case 'selectCharacter': {
+      const c = s.characters.find((x) => x.id === a.id);
+      return c ? { ...s, activeCharacter: c.id, player: c.stats } : s;
+    }
+    case 'saveCharacter': {
+      const i = s.characters.findIndex((c) => c.id === a.character.id);
+      const characters = i < 0 ? [...s.characters, a.character] : s.characters.map((c, j) => (j === i ? a.character : c));
+      const active = a.select ? a.character.id : s.activeCharacter;
+      return { ...s, characters, activeCharacter: active, player: active === a.character.id ? a.character.stats : s.player };
+    }
+    case 'deleteCharacter': {
+      if (s.characters.length <= 1) return s;
+      const characters = s.characters.filter((c) => c.id !== a.id);
+      return a.id === s.activeCharacter ? { ...s, characters, activeCharacter: characters[0].id, player: characters[0].stats } : { ...s, characters };
+    }
     case 'enemy': {
       const f = focusedFoe(s);
       return { ...s, foes: s.foes.map((x) => (x.uid === f.uid ? { ...a.enemy, uid: f.uid } : x)) };

@@ -2,6 +2,7 @@ import { useStore } from '../state/store';
 import { defaultSettings } from '../engine/defaults';
 import { SOURCES } from '../data/sources';
 import { Num } from './common';
+import { BackupPanel } from './BackupPanel';
 
 export function SettingsPanel() {
   const { state, dispatch } = useStore();
@@ -9,6 +10,7 @@ export function SettingsPanel() {
   const set = (patch: Partial<typeof s>) => dispatch({ type: 'settings', settings: { ...s, ...patch } });
   return (
     <div className="page">
+      <BackupPanel />
       <section className="card">
         <h2>Calculation rules</h2>
         <p className="hint">The defaults follow the best community research we found (see <code>docs/MECHANICS.md</code>). Change them if you test something different in-game.</p>

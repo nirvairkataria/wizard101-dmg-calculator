@@ -8,6 +8,8 @@ import {
 } from '../../engine/pets';
 import { SCHOOLS, type School } from '../../engine/types';
 import { useStore } from '../../state/store';
+import { AccountSelect, CharacterSelect } from '../Characters';
+import { charName } from '../../engine/characters';
 import { usePets } from '../../state/pets';
 import { SearchSelect, type Option } from '../SearchSelect';
 import { Num, SchoolIcon } from '../common';
@@ -49,7 +51,13 @@ function NewTalentForm({ name, kind, onSave, onCancel }: { name: string; kind: '
 export function PetEditor({ pet: start, isNew, onClose }: { pet: Pet; isNew: boolean; onClose: () => void }) {
   const { pets: data, dispatch } = usePets();
   const { state } = useStore();
-  const [pet, setPet] = useState<Pet>(start);
+  // A wizard name typed in before characters existed becomes that character.
+  const [pet, setPet] = useState<Pet>(() => {
+    const w = start.location.wizard?.trim().toLowerCase();
+    const c = w && !start.location.character ? state.characters.find((x) => charName(x).toLowerCase() === w) : undefined;
+    return c ? { ...start, location: { ...start.location, character: c.id, wizard: undefined } } : start;
+  });
+  const myAccount = state.characters.find((c) => c.id === state.activeCharacter)?.account ?? '';
   const [remember, setRemember] = useState(true);
   const [creating, setCreating] = useState<{ list: TalentList; name: string } | null>(null);
   const [cardsFilled, setCardsFilled] = useState(false);
@@ -81,7 +89,6 @@ export function PetEditor({ pet: start, isNew, onClose }: { pet: Pet; isNew: boo
   const derbyOpts = useMemo(() => talentOptions(data, 'derby'), [data]);
   const types = useMemo(() => typeOptions(data), [data]);
   const houses = useMemo(() => houseNames(data.pets), [data.pets]);
-  const wizards = useMemo(() => [...new Set(data.pets.map((p) => p.location.wizard?.trim()).filter(Boolean) as string[])].sort(), [data.pets]);
 
   const catalog = useMemo(() => cardCatalog(state.customSpells), [state.customSpells]);
   const seenCards = useMemo(() => {
@@ -247,7 +254,7 @@ export function PetEditor({ pet: start, isNew, onClose }: { pet: Pet; isNew: boo
           <fieldset className="pet-section">
             <legend>Where it is</legend>
             <div className="seg place-seg">
-              {PLACES.map((p) => <button key={p} className={pet.location.place === p ? 'on' : ''} onClick={() => set({ location: { ...pet.location, place: p } })}>{PLACE_LABEL[p]}</button>)}
+              {PLACES.map((p) => <button key={p} className={pet.location.place === p ? 'on' : ''} onClick={() => set({ location: { ...pet.location, place: p, detail: p === 'shared' ? myAccount : pet.location.place === 'shared' ? undefined : pet.location.detail } })}>{PLACE_LABEL[p]}</button>)}
             </div>
             <div className="row gap wrap">
               {pet.location.place === 'house' && (
@@ -259,10 +266,14 @@ export function PetEditor({ pet: start, isNew, onClose }: { pet: Pet; isNew: boo
               {pet.location.place === 'other' && (
                 <label className="field grow"><span>Where</span><input value={pet.location.detail ?? ''} placeholder="e.g. Attic, Gift box" onChange={(e) => set({ location: { ...pet.location, detail: e.target.value } })} /></label>
               )}
-              <label className="field"><span>Wizard (optional)</span>
-                <input list="pet-wizards" value={pet.location.wizard ?? ''} placeholder="Which character" onChange={(e) => set({ location: { ...pet.location, wizard: e.target.value } })} />
-                <datalist id="pet-wizards">{wizards.map((w) => <option key={w} value={w} />)}</datalist>
-              </label>
+              {pet.location.place === 'shared'
+                ? <label className="field"><span>Shared Bank of</span><AccountSelect value={pet.location.detail} onChange={(detail) => set({ location: { ...pet.location, detail } })} /></label>
+                : (
+                  <label className="field"><span>Character</span>
+                    <CharacterSelect value={pet.location.character} none={pet.location.wizard?.trim() ? `Not set (you typed “${pet.location.wizard.trim()}”)` : 'Not set'}
+                      onChange={(character) => set({ location: { ...pet.location, character, wizard: character ? undefined : pet.location.wizard } })} />
+                  </label>
+                )}
             </div>
           </fieldset>
 

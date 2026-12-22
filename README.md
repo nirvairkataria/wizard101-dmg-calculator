@@ -65,10 +65,14 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   drawn into your hand and then cast, discarded or fizzled (a fizzled Treasure Card goes back to the side
   deck), and the odds for the next refill follow the cards you haven't seen. These draw rules come from
   player research, not from KingsIsle.
+* **Characters** (Player stats tab): save each of your wizards with their own stats page, school and account.
+  Switch between them on the Player stats tab or with **Playing as** at the top; the calculator uses the
+  active character's stats. Characters on the same account share a Shared Bank, which the Pets and Gear tabs
+  use.
 * **Pets**: keep track of the pets in your backpack, bank, Shared Bank and houses. Each pet has a name, a pet
   type (searchable from about 1,390 types, or one you type in), school, age, manifested talents, a jewel talent,
   optional pool and derby talents, item cards, where it is (Backpack, Bank, Shared Bank, a named House,
-  Equipped or Other, plus which wizard) and notes.
+  Equipped or Other, plus which character, or which account for the Shared Bank) and notes.
   * Talents are searchable from 458 combat and 107 derby talents, with rarity. Stat-based talents (Dealer,
     Giver, Boon, Ward, Proof, Sniper, Critical, Block, Pierce, Health, Mana and more) show their value from the pet's stats
     using the community formulas, e.g. Pain-Giver = (2 × Strength + 2 × Will + Power) ÷ 200 = 6% on a max-stat pet.
@@ -79,7 +83,8 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     tags: a pet can be in several at once. Add pets from the folder chips in the pet's editor, by dragging rows
     onto a folder tab, or by selecting pets and using Add to folder or Remove from folder. Click a folder tab to
     see only its pets. Deleting a folder keeps its pets (in their other folders, if any).
-  * The table searches and filters by text, talents (all of them), item card, school, type, age and place,
+  * The table searches and filters by text, talents (pets with **all** of the talents picked, or **any** of
+    them), item card, character (their own pets plus their account's Shared Bank), school, type, age and place,
     including one house. It sorts by column, and you can select pets to move or delete them in bulk.
   * The **Talent list** shows every talent with what it does, the formula, and how many of your pets have it.
   * Pets are saved in the browser, separately from the calculator. **Backup & export** downloads a .json backup
@@ -89,6 +94,21 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     pet types from [wiz-hatch](https://github.com/pwnedByJT/wiz-hatch) (MIT), stat formulas from
     [Ravenwood Academy](https://ravenwoodacademy.com/petmaking-101/) and the
     [Gamma bot](https://github.com/AdamElaoud/Gamma) (MIT). Check values against your pet in game.
+* **Gear**: the same for gear you aren't wearing. Each piece has a name, slot, school, level, stats (damage,
+  resist, critical, pierce, health and more, for one school or all of them), jewel sockets, item cards, notes and
+  where it is: a character's Backpack or Bank, Equipped, a **Gear Vault** or **On House** (with the house's
+  name), the **Shared Bank** of an account (shared by all its characters), or Other. Folders, search, filters
+  (slot, school, stats with all/any, item card, character, place and house), bulk moves and backups work as on
+  the Pets tab. There's no open, licensed gear database, so gear is typed in.
+* **Backup & sync** (Settings & backup tab): one backup file with everything (characters, decks, spells,
+  enemies, presets, pets and gear), or **Google Drive sync** to use the same data on several PCs. Sync keeps a
+  file in the app's own hidden folder in your Drive (it can't see your other files), saves a few seconds after
+  you change something, and loads newer data when you come back to the page. If both PCs changed, it asks
+  which copy to keep. Google signs the page out when you close it, so click **Sync with Drive** once per visit.
+  * Setting it up needs a free Google client ID, once: create a Google Cloud project, enable the Google Drive
+    API, set up the Google Auth Platform (External, with you as a test user), and create a **Web application**
+    client with the site's address (e.g. `https://nirvairkataria.github.io`) as an authorized JavaScript origin.
+    Paste the client ID into the app, or build with `VITE_GOOGLE_CLIENT_ID` set so nobody has to.
 
 See [`docs/MECHANICS.md`](docs/MECHANICS.md) for the rules the calculator uses and how confident we are in each.
 

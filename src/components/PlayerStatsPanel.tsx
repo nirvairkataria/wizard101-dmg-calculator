@@ -3,6 +3,7 @@ import { SCHOOLS, type School, type SchoolStats } from '../engine/types';
 import { SCHOOL_INFO } from '../data/schools';
 import { useStore } from '../state/store';
 import { Icon } from './Icon';
+import { CharacterBar } from './Characters';
 import { Num, SchoolIcon } from './common';
 import type { IconKey } from '../data/icons';
 
@@ -26,11 +27,12 @@ export function PlayerStatsPanel() {
 
   return (
     <div className="page">
+      <CharacterBar />
       <section className="card">
         <h2>Player stats</h2>
-        <p className="hint">Enter the numbers from your in-game stats page. Each school row should be the full value for that school (universal + school-specific). Everything saves automatically in this browser.</p>
+        <p className="hint">Enter the numbers from your in-game stats page. Each school row should be the full value for that school (universal + school-specific). Everything saves automatically in this browser, separately for each character.</p>
         <label className="field inline">
-          <span>Wizard name</span>
+          <span>Character name</span>
           <input value={p.name} onChange={(e) => dispatch({ type: 'player', player: { ...p, name: e.target.value } })} />
         </label>
         <label className="field inline" title="Below level 100 your crit chance is scaled down (level ÷ 100).">

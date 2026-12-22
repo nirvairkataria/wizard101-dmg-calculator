@@ -98,7 +98,10 @@ describe('pets', () => {
   it('labels locations', () => {
     expect(locationLabel({ place: 'house', detail: 'Sultan’s Palace' })).toBe('House: Sultan’s Palace');
     expect(locationLabel({ place: 'house' })).toBe('House');
-    expect(locationLabel({ place: 'shared', wizard: 'Alex' })).toBe('Shared Bank (Alex)');
+    expect(locationLabel({ place: 'bank', wizard: 'Alex' })).toBe('Bank (Alex)');
+    // The Shared Bank belongs to an account, not one wizard.
+    expect(locationLabel({ place: 'shared', wizard: 'Alex' })).toBe('Shared Bank');
+    expect(locationLabel({ place: 'shared', detail: 'Main' })).toBe('Shared Bank: Main');
   });
 
   it('filters by talents, cards, place, house and text', () => {
@@ -227,5 +230,25 @@ describe('pets', () => {
     expect(old.pets[1]).not.toHaveProperty('folders');
     expect(fixPetData({ pets: [] }).folders).toEqual([]);
     expect(mergePetData(emptyPetData(), back).folders).toEqual([f]);
+  });
+
+  it('filters talents with all (AND) or any (OR), and by character', async () => {
+    const { newCharacter } = await import('./characters');
+    const { defaultPlayer } = await import('./defaults');
+    const ann = newCharacter({ stats: { ...defaultPlayer(), name: 'Ann' }, account: 'Main' });
+    const bo = newCharacter({ stats: { ...defaultPlayer(), name: 'Bo' }, account: 'Main' });
+    const d = { ...data(), characters: [ann, bo] };
+    const sp = T('Spell-Proof').id, pg = T('Pain-Giver').id, dl = T('Fire-Dealer').id;
+    const a = newPet({ id: 'a', talents: [sp, pg], location: { place: 'bank', character: ann.id } });
+    const b = newPet({ id: 'b', talents: [dl], location: { place: 'shared', detail: 'Main' } });
+    const c = newPet({ id: 'c', talents: [pg], location: { place: 'backpack', character: bo.id } });
+    const m = (f: Partial<ReturnType<typeof emptyFilter>>) => [a, b, c].filter((p) => matchPet(p, { ...emptyFilter(), ...f }, d)).map((p) => p.id);
+    expect(m({ talents: [sp, pg] })).toEqual(['a']);
+    expect(m({ talents: [sp, pg], talentMode: 'any' })).toEqual(['a', 'c']);
+    expect(m({ talents: [dl, sp], talentMode: 'any' })).toEqual(['a', 'b']);
+    expect(m({ character: ann.id })).toEqual(['a', 'b']);
+    expect(m({ character: bo.id })).toEqual(['b', 'c']);
+    expect(locationLabel(a.location, d.characters)).toBe('Bank (Ann)');
+    expect(m({ text: 'ann' })).toEqual(['a']);
   });
 });

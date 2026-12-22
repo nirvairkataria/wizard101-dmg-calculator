@@ -4,25 +4,35 @@ import { PlayerStatsPanel } from './components/PlayerStatsPanel';
 import { SettingsPanel } from './components/SettingsPanel';
 import { Icon } from './components/Icon';
 import { DeckPage } from './components/DeckPage';
+import { CharacterSwitch } from './components/Characters';
+import { SyncBadge } from './components/BackupPanel';
+import { SyncProvider } from './sync/SyncProvider';
 
 // The pet lists are big: load them when the tab opens.
 const PetsPage = lazy(() => import('./components/pets/PetsPage'));
+const GearPage = lazy(() => import('./components/gear/GearPage'));
 
-type Tab = 'calc' | 'stats' | 'settings' | 'deck' | 'pets';
+type Tab = 'calc' | 'stats' | 'settings' | 'deck' | 'pets' | 'gear';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(() => (localStorage.getItem('w101-tab') as Tab) || 'calc');
   const go = (t: Tab) => { setTab(t); localStorage.setItem('w101-tab', t); };
   return (
+    <SyncProvider>
     <div className="app">
       <header className="app-header">
         <h1><Icon name="blade" size={26} /> Wizard101 Damage Calculator</h1>
+        <span className="header-tools">
+          <SyncBadge onOpen={() => go('settings')} />
+          <CharacterSwitch />
+        </span>
         <nav className="tabs">
           <button className={tab === 'calc' ? 'on' : ''} onClick={() => go('calc')}>Damage calculator</button>
           <button className={tab === 'stats' ? 'on' : ''} onClick={() => go('stats')}>Player stats</button>
-          <button className={tab === 'settings' ? 'on' : ''} onClick={() => go('settings')}>Rules & settings</button>
+          <button className={tab === 'settings' ? 'on' : ''} onClick={() => go('settings')}>Settings & backup</button>
           <button className={tab === 'deck' ? 'on' : ''} onClick={() => go('deck')}>Deck builder</button>
           <button className={tab === 'pets' ? 'on' : ''} onClick={() => go('pets')}>Pets</button>
+          <button className={tab === 'gear' ? 'on' : ''} onClick={() => go('gear')}>Gear</button>
         </nav>
       </header>
       <main>
@@ -31,10 +41,12 @@ export default function App() {
         {tab === 'settings' && <SettingsPanel />}
         {tab === 'deck' && <DeckPage onUse={() => go('calc')} />}
         {tab === 'pets' && <Suspense fallback={<p className="hint">Loading pets…</p>}><PetsPage /></Suspense>}
+        {tab === 'gear' && <Suspense fallback={<p className="hint">Loading gear…</p>}><GearPage /></Suspense>}
       </main>
       <footer className="app-footer">
         Unofficial fan-made tool, not affiliated with KingsIsle Entertainment. Wizard101 and its icons are trademarks of KingsIsle. Spell values are editable defaults, so check them against the game.
       </footer>
     </div>
+    </SyncProvider>
   );
 }

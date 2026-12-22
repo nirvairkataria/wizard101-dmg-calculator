@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { SCHOOL_INFO } from '../../data/schools';
 import {
-  ALL, AGE_LABEL, NO_FOLDER, PET_AGES, PLACES, PLACE_LABEL, activeFilters, emptyFilter, fixPetData, foldersOf, houseNames, inFolder, locationLabel, matchPet, newPet, sortFolders, sortPets, talentOf,
+  ALL, AGE_LABEL, NO_FOLDER, PET_AGES, PLACES, PLACE_LABEL, activeFilters, emptyFilter, fixPetData, foldersOf, houseNames, inFolder, locationLabel, matchPet, newPet, sortFolders, sortPets, talentCounts, talentOf,
   type FolderView, type Pet, type PetFilter, type PetSort, type Place,
 } from '../../engine/pets';
 import { FolderBar, PET_DRAG } from './Folders';
+import { useStore } from '../../state/store';
+import { AccountSelect, CharacterSelect } from '../Characters';
 import { SCHOOLS, type School } from '../../engine/types';
 import { PetStoreProvider, usePets } from '../../state/pets';
 import { SearchSelect, type Option } from '../SearchSelect';
@@ -20,6 +22,7 @@ function csvCell(v: string) {
 
 function Backup({ onClose }: { onClose: () => void }) {
   const { pets, dispatch } = usePets();
+  const { state: { characters } } = useStore();
   const file = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<ReturnType<typeof fixPetData> | null>(null);
   const [err, setErr] = useState('');
@@ -28,7 +31,7 @@ function Backup({ onClose }: { onClose: () => void }) {
     const head = ['Name', 'Folders', 'Type', 'School', 'Age', 'Talents', 'Jewel', 'Pool', 'Derby', 'Item cards', 'Location', 'Notes'];
     const t = (ids: string[]) => ids.map((id) => talentOf(id, pets).name).join('; ');
     const rows = pets.pets.map((p) => [p.name, foldersOf(p, pets.folders).map((f) => f.name).join('; '), p.type, p.school ? SCHOOL_INFO[p.school].label : '', AGE_LABEL[p.age], t(p.talents), p.jewel ? talentOf(p.jewel, pets).name : '', t(p.pool ?? []), t(p.derby),
-      p.cards.map((c) => (c.count > 1 ? `${c.name} ×${c.count}` : c.name)).join('; '), locationLabel(p.location), p.notes]);
+      p.cards.map((c) => (c.count > 1 ? `${c.name} ×${c.count}` : c.name)).join('; '), locationLabel(p.location, characters), p.notes]);
     download(`wizard101-pets-${todayStamp()}.csv`, [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n'), 'text/csv');
   };
   const read = async (f: File) => {
@@ -68,6 +71,12 @@ function Filters({ f, set, shown, total }: { f: PetFilter; set: (f: PetFilter) =
   const combat = useMemo(() => talentOptions(pets, 'combat'), [pets]);
   const derby = useMemo(() => talentOptions(pets, 'derby'), [pets]);
   const talentOpts = useMemo(() => [...combat, ...derby.map((o) => ({ ...o, group: 'Derby', search: `${o.search} derby` }))], [combat, derby]);
+  // Before you type: the talents your pets have, most common first.
+  const onMyPets = useMemo(() => {
+    const counts = talentCounts(pets.pets);
+    return talentOpts.filter((o) => counts.has(o.value.id)).sort((a, b) => (counts.get(b.value.id) ?? 0) - (counts.get(a.value.id) ?? 0))
+      .map((o) => ({ ...o, key: 'mine:' + o.key, group: 'On your pets', render: <span className="opt-row">{o.render}<span className="opt-meta">{counts.get(o.value.id)} pet{counts.get(o.value.id) === 1 ? '' : 's'}</span></span> }));
+  }, [pets.pets, talentOpts]);
   const houses = useMemo(() => houseNames(pets.pets), [pets.pets]);
   const types = useMemo(() => [...new Set(pets.pets.map((p) => p.type.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [pets.pets]);
   const cards: Option<string>[] = useMemo(() => {
@@ -80,10 +89,35 @@ function Filters({ f, set, shown, total }: { f: PetFilter; set: (f: PetFilter) =
     <div className="pet-filters">
       <div className="row gap wrap">
         <input type="search" className="grow" value={f.text} placeholder="Search names, types, talents, item cards, places, notes…" onChange={(e) => set({ ...f, text: e.target.value })} />
-        <div className="filter-pick"><SearchSelect options={talentOpts} onSelect={(t: PetTalent) => !f.talents.includes(t.id) && set({ ...f, talents: [...f.talents, t.id] })} placeholder="Has talent…" /></div>
+      </div>
+      <div className="row gap wrap filter-row talent-filter">
+        <span className="filter-label">Talents</span>
+        <div className="filter-pick"><SearchSelect options={talentOpts} leadOptions={onMyPets} onSelect={(t: PetTalent) => !f.talents.includes(t.id) && set({ ...f, talents: [...f.talents, t.id] })} placeholder="Add a talent to filter by…" /></div>
+        <div className="seg" role="radiogroup" aria-label="Talent match">
+          <button role="radio" aria-checked={f.talentMode === 'all'} className={f.talentMode === 'all' ? 'on' : ''} onClick={() => set({ ...f, talentMode: 'all' })} title="Pets with every talent picked">Has all (AND)</button>
+          <button role="radio" aria-checked={f.talentMode === 'any'} className={f.talentMode === 'any' ? 'on' : ''} onClick={() => set({ ...f, talentMode: 'any' })} title="Pets with at least one of the talents picked">Has any (OR)</button>
+        </div>
+        <label className="check small" title="Also match talents you listed as in the pool"><input type="checkbox" checked={f.includePool} onChange={(e) => set({ ...f, includePool: e.target.checked })} /> Count pool talents</label>
+        {f.talents.length > 0 && (
+          <span className="row gap wrap filter-chips">
+            {f.talents.map((id, i) => (
+              <span key={id} className="row gap">
+                {i > 0 && <span className="and-or">{f.talentMode === 'all' ? 'and' : 'or'}</span>}
+                <TalentChip t={talentOf(id, pets)} hit onRemove={() => set({ ...f, talents: f.talents.filter((x) => x !== id) })} />
+              </span>
+            ))}
+            <button className="small ghost" onClick={() => set({ ...f, talents: [] })}>Clear talents</button>
+          </span>
+        )}
+      </div>
+      <div className="row gap wrap filter-row">
+        <span className="filter-label">Item cards</span>
         <div className="filter-pick"><SearchSelect options={cards} onSelect={(c: string) => !f.cards.includes(c) && set({ ...f, cards: [...f.cards, c] })} placeholder={cards.length ? 'Gives item card…' : 'No item cards yet'} /></div>
+        {f.cards.length > 1 && <span className="hint">any of</span>}
+        {f.cards.map((c) => <span key={c} className="card-chip">{cards.find((o) => o.value === c)?.label ?? c}<button type="button" className="t-chip-x" onClick={() => set({ ...f, cards: f.cards.filter((x) => x !== c) })}>✕</button></span>)}
       </div>
       <div className="row gap wrap">
+        <CharacterSelect value={f.character} onChange={(c) => set({ ...f, character: c ?? '' })} none="Any character" />
         <select value={f.school} onChange={(e) => set({ ...f, school: e.target.value as School | 'any' | 'none' })} aria-label="School">
           <option value="any">Any school</option>
           {SCHOOLS.map((s) => <option key={s} value={s}>{SCHOOL_INFO[s].label}</option>)}
@@ -104,19 +138,11 @@ function Filters({ f, set, shown, total }: { f: PetFilter; set: (f: PetFilter) =
           {houses.map((h) => <option key={h} value={'house:' + h}>House: {h}</option>)}
         </select>
         <label className="check small"><input type="checkbox" checked={f.favorites} onChange={(e) => set({ ...f, favorites: e.target.checked })} /> ★ only</label>
-        <label className="check small" title="Also match talents you listed as in the pool"><input type="checkbox" checked={f.includePool} onChange={(e) => set({ ...f, includePool: e.target.checked })} /> Count pool talents</label>
         <span className="grow" />
         <span className="hint">{shown === total ? `${total} pet${total === 1 ? '' : 's'}` : `Showing ${shown} of ${total}`}</span>
         {n > 0 && <button className="small ghost" onClick={() => set(emptyFilter())}>Clear filters</button>}
       </div>
-      {(f.talents.length > 0 || f.cards.length > 0) && (
-        <div className="row gap wrap filter-chips">
-          {f.talents.length > 0 && <span className="hint">Has all of:</span>}
-          {f.talents.map((id) => <TalentChip key={id} t={talentOf(id, pets)} onRemove={() => set({ ...f, talents: f.talents.filter((x) => x !== id) })} />)}
-          {f.cards.length > 0 && <span className="hint">Gives any of:</span>}
-          {f.cards.map((c) => <span key={c} className="card-chip">{cards.find((o) => o.value === c)?.label ?? c}<button type="button" className="t-chip-x" onClick={() => set({ ...f, cards: f.cards.filter((x) => x !== c) })}>✕</button></span>)}
-        </div>
-      )}
+      {f.character && <p className="hint filter-note">Includes their account’s Shared Bank.</p>}
     </div>
   );
 }
@@ -125,13 +151,20 @@ function Bulk({ ids, done, view }: { ids: string[]; done: () => void; view: Fold
   const { pets, dispatch } = usePets();
   const [place, setPlace] = useState<Place>('bank');
   const [detail, setDetail] = useState('');
+  const [account, setAccount] = useState('');
+  /** '' keeps each pet's character. */
+  const [who, setWho] = useState('');
   const folders = sortFolders(pets.folders);
   const [folder, setFolder] = useState(() => folders.find((f) => f.id !== view)?.id ?? folders[0]?.id ?? '');
   const houses = houseNames(pets.pets);
   const current = folders.find((f) => f.id === view);
   const tag = (f: string | null, on: boolean) => { dispatch({ type: 'folderPets', ids, folder: f, on }); done(); };
   const move = () => {
-    for (const p of pets.pets) if (ids.includes(p.id)) dispatch({ type: 'savePet', pet: { ...p, location: { ...p.location, place, detail: place === 'house' || place === 'other' ? detail : undefined } } });
+    for (const p of pets.pets) {
+      if (!ids.includes(p.id)) continue;
+      const character = who === 'none' ? undefined : who || p.location.character;
+      dispatch({ type: 'savePet', pet: { ...p, location: { ...p.location, place, character, detail: place === 'house' || place === 'other' ? detail : place === 'shared' ? account : undefined } } });
+    }
     done();
   };
   return (
@@ -157,6 +190,9 @@ function Bulk({ ids, done, view }: { ids: string[]; done: () => void; view: Fold
           <datalist id="bulk-houses">{houses.map((h) => <option key={h} value={h} />)}</datalist>
         </>
       )}
+      {place === 'shared'
+        ? <AccountSelect value={account} onChange={setAccount} />
+        : <CharacterSelect value={who} onChange={(v) => setWho(v ?? '')} none="Keep their character" label="On character" extra={[['none', 'No character']]} />}
       <button className="small primary" onClick={move}>Move</button>
       <span className="sep" />
       <button className="small danger" onClick={() => { if (confirm(`Delete ${ids.length} pet${ids.length === 1 ? '' : 's'}?`)) { dispatch({ type: 'deletePets', ids }); done(); } }}>Delete</button>
@@ -173,6 +209,7 @@ function PetTable({ list, filter, onEdit, sort, setSort, selected, setSelected, 
   selected: Set<string>; setSelected: (s: Set<string>) => void;
 }) {
   const { pets, dispatch } = usePets();
+  const { state: { characters } } = useStore();
   const hit = new Set(filter.talents);
   const head = (by: PetSort, label: string) => (
     <th><button className="th-sort" onClick={() => setSort({ by, dir: sort.by === by ? (-sort.dir as 1 | -1) : 1 })}>{label}{sort.by === by ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</button></th>
@@ -227,7 +264,7 @@ function PetTable({ list, filter, onEdit, sort, setSort, selected, setSelected, 
               <td className="pet-cards-cell">
                 {p.cards.length ? p.cards.map((c) => <span key={c.name} className={'card-chip' + (cardHit.has(c.name.toLowerCase()) ? ' hit' : '')}>{c.name}{c.count > 1 ? ` ×${c.count}` : ''}</span>) : <span className="hint">–</span>}
               </td>
-              <td className="pet-where">{locationLabel(p.location)}</td>
+              <td className="pet-where">{locationLabel(p.location, characters)}</td>
               <td className="pet-notes" title={p.notes}>{p.notes}</td>
               <td className="row-actions">
                 <button className="mini ghost" onClick={() => onEdit(p)}>Edit</button>
@@ -255,7 +292,9 @@ function PetsInner() {
   const setView = (v: FolderView) => { setViewRaw(v); setSelected(new Set()); localStorage.setItem('w101-pet-folder', v); };
 
   const inView = useMemo(() => pets.pets.filter((p) => inFolder(p, view, pets.folders)), [pets, view]);
-  const list = useMemo(() => sortPets(inView.filter((p) => matchPet(p, filter, pets)), sort.by, sort.dir), [inView, pets, filter, sort]);
+  const { state: { characters } } = useStore();
+  const lookup = useMemo(() => ({ ...pets, characters }), [pets, characters]);
+  const list = useMemo(() => sortPets(inView.filter((p) => matchPet(p, filter, lookup)), sort.by, sort.dir, characters), [inView, lookup, filter, sort, characters]);
   const folderName = pets.folders.find((f) => f.id === view)?.name;
   const sel = [...selected].filter((id) => pets.pets.some((p) => p.id === id));
   const filterBy = (id: string) => { setView(ALL); setFilter({ ...emptyFilter(), talents: [id] }); top.current?.scrollIntoView({ behavior: 'smooth' }); };
