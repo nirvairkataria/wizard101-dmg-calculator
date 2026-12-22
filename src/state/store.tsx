@@ -7,6 +7,7 @@ import { allCards, copiesLeft, fixLoadout, PILES, pileFor, spend, usedKey, type 
 import { HAND_SIZE } from '../engine/draws';
 import { SPELLS } from '../data/spells';
 import { BUFF_BY_ID } from '../data/buffs';
+import { addCards, fixHoldings, setCount, type TcDef, type TcHolding } from '../engine/treasureCards';
 import type { BuffInstance, BuffPreset, EnemyStats, Foe, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef, SpellPreset, SpellPresetEffect } from '../engine/types';
 
 /** Editable copy of the selected spell (all numbers can be overridden by the user). */
@@ -55,6 +56,10 @@ export interface AppState {
   buffPresets: BuffPreset[];
   /** Your saved spells that put several buffs/DoTs on at once. */
   spellPresets: SpellPreset[];
+  /** Treasure Cards each character holds (by character id). */
+  tcInventory: Record<string, TcHolding[]>;
+  /** Treasure Cards you added that aren't in the list. */
+  customTcs: TcDef[];
   /** Deck loadouts (Deck builder tab). */
   decks: DeckLoadout[];
   /** The loadout shown in the Deck builder. */
@@ -94,6 +99,12 @@ export type Action =
   | { type: 'addBuffs'; buffs: { buff: BuffInstance; side?: 'you' | 'enemy' }[]; effects?: Omit<SpellPresetEffect, 'copies'>[] }
   | { type: 'saveSpellPreset'; preset: SpellPreset }
   | { type: 'deleteSpellPreset'; id: string }
+  /** Add (or with a negative n, use up) Treasure Cards for a character. */
+  | { type: 'tcAdd'; character: string; items: { key: string; count: number }[] }
+  | { type: 'tcSet'; character: string; key: string; count: number; note?: string }
+  | { type: 'tcClear'; character: string }
+  | { type: 'saveCustomTc'; tc: TcDef; replaces?: string }
+  | { type: 'deleteCustomTc'; key: string }
   /** Several DoTs/HoTs by hand at once (one Undo step). */
   | { type: 'addEffects'; effects: { kind: 'dot' | 'hot'; on: 'you' | 'enemy'; name: string; school: School; perTick: number; rounds: number }[] }
   | { type: 'updateBuff'; buff: BuffInstance }
@@ -141,7 +152,7 @@ export function load(): AppState {
   const me = newCharacter();
   const base: AppState = {
     player: me.stats, characters: [me], activeCharacter: me.id, foes: [first], aoeSkip: [], settings: defaultSettings(), battle: { ...emptyBattle(), focus: first.uid },
-    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], spellPresets: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false, deckStats: true,
+    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], spellPresets: [], tcInventory: {}, customTcs: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false, deckStats: true,
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -158,6 +169,10 @@ export function load(): AppState {
       ...rest,
       foes,
       aoeSkip: saved.aoeSkip ?? [],
+      tcInventory: saved.tcInventory && typeof saved.tcInventory === 'object'
+        ? Object.fromEntries(Object.entries(saved.tcInventory as Record<string, unknown>).map(([c, l]) => [c, fixHoldings(l)]).filter(([, l]) => (l as TcHolding[]).length))
+        : {},
+      customTcs: Array.isArray(saved.customTcs) ? saved.customTcs.filter((c: Partial<TcDef>) => c && typeof c.key === 'string' && typeof c.name === 'string').map((c: TcDef) => ({ ...c, kind: 'custom' as const })) : [],
       spellPresets: Array.isArray(saved.spellPresets) ? saved.spellPresets.filter((p: Partial<SpellPreset>) => p && typeof p.id === 'string' && Array.isArray(p.buffs)).map((p: SpellPreset) => ({ ...p, effects: Array.isArray(p.effects) ? p.effects : [] })) : [],
       decks: Array.isArray(saved.decks) ? saved.decks.map(fixLoadout) : [],
       player: { ...base.player, ...saved.player, schools: { ...base.player.schools, ...saved.player?.schools } },
@@ -365,6 +380,33 @@ function reduce(s: AppState, a: Action): AppState {
       return withSnapshot(s, (a.effects ?? []).reduce((acc, e) => addManualEffect(acc, e), withBuffs));
     }
     case 'saveSpellPreset': return { ...s, spellPresets: [...s.spellPresets.filter((x) => x.id !== a.preset.id), { ...a.preset, builtIn: undefined }].sort((x, y) => x.name.localeCompare(y.name)) };
+    case 'tcAdd': {
+      const list = a.items.reduce((l, x) => addCards(l, x.key, x.count), s.tcInventory[a.character] ?? []);
+      return { ...s, tcInventory: { ...s.tcInventory, [a.character]: list } };
+    }
+    case 'tcSet': {
+      let list = setCount(s.tcInventory[a.character] ?? [], a.key, a.count);
+      if (a.note !== undefined) list = list.map((h) => (h.key === a.key ? { ...h, note: a.note || undefined } : h));
+      return { ...s, tcInventory: { ...s.tcInventory, [a.character]: list } };
+    }
+    case 'tcClear': {
+      const { [a.character]: _gone, ...rest } = s.tcInventory;
+      void _gone;
+      return { ...s, tcInventory: rest };
+    }
+    case 'saveCustomTc': {
+      const customTcs = [...s.customTcs.filter((c) => c.key !== a.tc.key && c.key !== a.replaces), a.tc].sort((x, y) => x.name.localeCompare(y.name));
+      // A renamed card keeps its counts.
+      const tcInventory = a.replaces && a.replaces !== a.tc.key
+        ? Object.fromEntries(Object.entries(s.tcInventory).map(([c, l]) => [c, l.map((h) => (h.key === a.replaces ? { ...h, key: a.tc.key } : h))]))
+        : s.tcInventory;
+      return { ...s, customTcs, tcInventory };
+    }
+    case 'deleteCustomTc': return {
+      ...s,
+      customTcs: s.customTcs.filter((c) => c.key !== a.key),
+      tcInventory: Object.fromEntries(Object.entries(s.tcInventory).map(([c, l]) => [c, l.filter((h) => h.key !== a.key)])),
+    };
     case 'deleteSpellPreset': return { ...s, spellPresets: s.spellPresets.filter((x) => x.id !== a.id) };
     case 'addEffects': return a.effects.length ? withSnapshot(s, a.effects.reduce((acc, e) => addManualEffect(acc, e), b)) : s;
     case 'updateBuff': {

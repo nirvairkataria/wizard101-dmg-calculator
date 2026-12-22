@@ -620,3 +620,22 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
 .spell-quick { flex: 1 1 220px; width: auto; }
 .spell-quick .search-options { min-width: 420px; right: 0; left: auto; }
 .mass-add .search-options { min-width: 420px; }
+
+/* Treasure Cards */
+.tc-page { display: flex; flex-direction: column; gap: 14px; }
+.tc-add { align-items: center; margin-top: 6px; }
+.tc-add .search-options { min-width: 460px; }
+.tc-custom, .tc-paste { border: 1px dashed var(--line); border-radius: 8px; padding: 10px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.tc-custom .field input { width: 100%; }
+.tc-paste textarea { width: 100%; font: inherit; }
+.tc-filters { align-items: center; margin-bottom: 8px; }
+.tc-filters .chip { display: inline-flex; align-items: center; gap: 4px; }
+.tc-filters .chip .count { opacity: .7; font-size: 12px; }
+.tc-table { width: 100%; border-collapse: collapse; }
+.tc-table th { text-align: left; font-weight: 600; font-size: 13px; color: var(--muted, #aaa); padding: 4px 6px; }
+.tc-table td { padding: 5px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+.tc-table td .tag { margin-left: 6px; }
+.tc-table .tc-note { width: 100%; min-width: 120px; }
+.tc-table td.tc-count, .tc-table td.tc-actions { white-space: nowrap; }
+.tc-table td.tc-count > * { vertical-align: middle; margin-right: 3px; }
+.tc-table td.tc-actions { text-align: right; }

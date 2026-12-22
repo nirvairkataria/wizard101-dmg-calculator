@@ -10,7 +10,7 @@ export interface FullBackup {
   data: Partial<Record<StoreName, unknown>>;
 }
 
-export interface BackupSummary { characters: number; pets: number; gear: number; decks: number }
+export interface BackupSummary { characters: number; pets: number; gear: number; decks: number; treasureCards?: number }
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -40,17 +40,19 @@ export function restoreBackup(b: FullBackup, store: Storage = localStorage) {
 const len = (x: unknown) => (Array.isArray(x) ? x.length : 0);
 
 export function summarize(b: FullBackup): BackupSummary {
-  const m = (b.data.main ?? {}) as { characters?: unknown; player?: unknown; decks?: unknown };
+  const m = (b.data.main ?? {}) as { characters?: unknown; player?: unknown; decks?: unknown; tcInventory?: Record<string, { count?: number }[]> };
+  const tcs = Object.values(m.tcInventory ?? {}).reduce((n, l) => n + (Array.isArray(l) ? l.reduce((k, h) => k + (Number(h?.count) || 0), 0) : 0), 0);
   return {
     characters: len(m.characters) || (m.player ? 1 : 0),
     decks: len(m.decks),
     pets: len((b.data.pets as { pets?: unknown } | undefined)?.pets),
     gear: len((b.data.gear as { items?: unknown } | undefined)?.items),
+    ...(tcs ? { treasureCards: tcs } : {}),
   };
 }
 
 export const summaryText = (s: BackupSummary) =>
-  [`${s.characters} character${s.characters === 1 ? '' : 's'}`, `${s.decks} deck${s.decks === 1 ? '' : 's'}`, `${s.pets} pet${s.pets === 1 ? '' : 's'}`, `${s.gear} piece${s.gear === 1 ? '' : 's'} of gear`].join(', ');
+  [`${s.characters} character${s.characters === 1 ? '' : 's'}`, `${s.decks} deck${s.decks === 1 ? '' : 's'}`, `${s.pets} pet${s.pets === 1 ? '' : 's'}`, `${s.gear} piece${s.gear === 1 ? '' : 's'} of gear`, ...(s.treasureCards ? [`${s.treasureCards} Treasure Card${s.treasureCards === 1 ? '' : 's'}`] : [])].join(', ');
 
 /** A short fingerprint of what's saved, to tell whether anything changed since the last sync. */
 export function fingerprint(store: Storage = localStorage): string {
@@ -91,9 +93,9 @@ export function planSync(memo: SyncMemo | null, localHash: string, remote: { id:
 /** Nothing worth keeping yet (a browser that just opened the app). */
 export function isBlank(b: FullBackup): boolean {
   const s = summarize(b);
-  if (s.pets || s.gear || s.decks || s.characters > 1) return false;
+  if (s.pets || s.gear || s.decks || s.treasureCards || s.characters > 1) return false;
   const m = (b.data.main ?? {}) as Record<string, unknown>;
-  if (['customSpells', 'savedEnemies', 'buffPresets', 'spellPresets'].some((k) => len(m[k]))) return false;
+  if (['customSpells', 'savedEnemies', 'buffPresets', 'spellPresets', 'customTcs'].some((k) => len(m[k]))) return false;
   const p = m.player as { schools?: Record<string, Record<string, number>>; maxHealth?: number } | undefined;
   const statsSet = !!p && (!!p.maxHealth || Object.values(p.schools ?? {}).some((st) => Object.values(st ?? {}).some((v) => v)));
   return !statsSet;

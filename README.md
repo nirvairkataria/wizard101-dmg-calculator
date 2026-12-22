@@ -115,6 +115,17 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     from Wizard101's game files. Its stats are converted to in-game values with the formula documented there
     (percentages: raw − 99, flat stats: raw + 1). `scripts/gen_gear_db.py` rebuilds `src/data/gearDb.ts` from
     its `gear_database.json`. The project has no license yet; the list will be removed if its author asks.
+* **Treasure Cards**: count the Treasure Cards each character holds. The tab shows the character you're playing
+  as. Search about 630 Treasure Cards and their variants (spellement tiers such as "Fire Elf (Tier 2b)", damage
+  versions, pack versions, school versions such as "Mutate Kraken (Sun)"), plus the app's spell list. Each card
+  shows its school, pips and, where the app knows the spell, what it does. Use **−/+** to count cards used and
+  found, add a note, filter by school, or **Paste a list** ("Colossal x5", "3 Feint"). Add **your own card** for
+  anything missing; your cards can be edited and are saved with your data.
+  * The list is every Treasure Card on the creature drop lists of the
+    [Wizard101 Central wiki](https://wiki.wizard101central.com/), as cached by
+    [wizard101-companion](https://github.com/Cochonnes/wizard101-companion). `scripts/gen_tc_db.py` rebuilds
+    `src/data/treasureCards.ts`; `scripts/tc_schools.json` holds the schools of cards the app's spell list
+    doesn't have. Cards only sold by vendors or in packs may be missing.
 * **Backup & sync** (Settings & backup tab): one backup file with everything (characters, decks, spells,
   enemies, presets, pets and gear), or **Google Drive sync** to use the same data on several PCs. Sync keeps a
   file in the app's own hidden folder in your Drive (it can't see your other files), saves a few seconds after
