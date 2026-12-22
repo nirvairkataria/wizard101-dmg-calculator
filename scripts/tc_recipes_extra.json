@@ -1,0 +1,287 @@
+[
+ {
+  "card": "Brimstone Revenant",
+  "recipe": "Brimstone Revenant",
+  "count": 10,
+  "kind": "Spell",
+  "source": "https://ravenwoodacademy.com/crafting-fire-spells/"
+ },
+ {
+  "card": "Krampus",
+  "recipe": "Krampus",
+  "count": 6,
+  "kind": "Spell",
+  "source": "https://ravenwoodacademy.com/crafting-fire-spells/"
+ },
+ {
+  "card": "Hephaestus",
+  "recipe": "Hephaestus",
+  "count": 10,
+  "kind": "Spell",
+  "source": "https://ravenwoodacademy.com/crafting-fire-spells/"
+ },
+ {
+  "card": "Deer Knight",
+  "recipe": "Deer Knight",
+  "count": 6,
+  "kind": "Spell",
+  "source": "https://ravenwoodacademy.com/crafting-death-spells/"
+ },
+ {
+  "card": "Lord of Night",
+  "recipe": "Lord of Night",
+  "count": 6,
+  "kind": "Spell",
+  "source": "https://ravenwoodacademy.com/crafting-death-spells/"
+ },
+ {
+  "card": "Catalan",
+  "recipe": "Catalan",
+  "count": 6,
+  "kind": "Spell",
+  "source": "https://ravenwoodacademy.com/crafting-storm-spells/"
+ },
+ {
+  "card": "Queen Calypso",
+  "recipe": "Queen Calypso",
+  "count": 10,
+  "kind": "Spell",
+  "source": "https://ravenwoodacademy.com/crafting-storm-spells/"
+ },
+ {
+  "card": "Angry Snowpig",
+  "recipe": "Angry Snowpig",
+  "count": 10,
+  "kind": "Spell",
+  "source": "https://ravenwoodacademy.com/crafting-ice-spells/"
+ },
+ {
+  "card": "Handsome Fomori",
+  "recipe": "Handsome Fomori",
+  "count": 6,
+  "kind": "Spell",
+  "source": "https://ravenwoodacademy.com/crafting-ice-spells/"
+ },
+ {
+  "card": "Wintermoon",
+  "recipe": "Wintermoon",
+  "count": 6,
+  "kind": "Spell",
+  "source": "https://ravenwoodacademy.com/crafting-ice-spells/"
+ },
+ {
+  "card": "Meteor Strike",
+  "recipe": "Ignus' Legendary Torchstaff",
+  "count": 10,
+  "kind": "Gear (Wand)",
+  "source": "https://ravenwoodacademy.com/crafting101-the-arcanum/",
+  "note": "Arcanum crafting quest; the guide's text says \"Ten Ra\" under the Meteor Strike heading"
+ },
+ {
+  "card": "Frost Giant",
+  "recipe": "Tarrak's Legendary Frostome",
+  "count": 10,
+  "kind": "Gear (Wand)",
+  "source": "https://ravenwoodacademy.com/crafting101-the-arcanum/",
+  "note": "Arcanum crafting quest"
+ },
+ {
+  "card": "Tempest",
+  "recipe": "Ione's Legendary Sword",
+  "count": 10,
+  "kind": "Gear (Wand)",
+  "source": "https://ravenwoodacademy.com/crafting101-the-arcanum/",
+  "note": "Arcanum crafting quest"
+ },
+ {
+  "card": "Rebirth",
+  "recipe": "Zander's Legendary Staff",
+  "count": 10,
+  "kind": "Gear (Wand)",
+  "source": "https://ravenwoodacademy.com/crafting101-the-arcanum/",
+  "note": "Arcanum crafting quest"
+ },
+ {
+  "card": "Orthrus",
+  "recipe": "Baba Yaga's Legendary Mace",
+  "count": 10,
+  "kind": "Gear (Wand)",
+  "source": "https://ravenwoodacademy.com/crafting101-the-arcanum/",
+  "note": "Arcanum crafting quest"
+ },
+ {
+  "card": "Scarecrow",
+  "recipe": "Qismah's Legendary Dagger",
+  "count": 10,
+  "kind": "Gear (Wand)",
+  "source": "https://ravenwoodacademy.com/crafting101-the-arcanum/",
+  "note": "Arcanum crafting quest"
+ },
+ {
+  "card": "Power Nova",
+  "recipe": "Jaki's Legendary Bow",
+  "count": 10,
+  "kind": "Gear (Wand)",
+  "source": "https://ravenwoodacademy.com/crafting101-the-arcanum/",
+  "note": "Arcanum crafting quest"
+ },
+ {
+  "card": "Blizzard",
+  "recipe": "Watchtower Hall",
+  "count": 10,
+  "kind": "Housing (castle)",
+  "source": "https://ravenwoodacademy.com/castle-crafting/"
+ },
+ {
+  "card": "Unstoppable",
+  "recipe": "Celestial Observatory",
+  "count": 5,
+  "kind": "Housing (castle)",
+  "source": "https://ravenwoodacademy.com/castle-crafting/"
+ },
+ {
+  "card": "Polymorph Ninja",
+  "recipe": "Celestial Observatory",
+  "count": null,
+  "kind": "Housing (castle)",
+  "source": "https://finalbastion.com/wizard101-guides/w101-crafting-guides/guide-crafting-celestial-observatory/",
+  "note": "count not found"
+ },
+ {
+  "card": "Forest Lord",
+  "recipe": "The Wyrd",
+  "count": 6,
+  "kind": "Housing (castle)",
+  "source": "https://ravenwoodacademy.com/crafting101-the-wyrd-house/"
+ },
+ {
+  "card": "Poison",
+  "recipe": "The Wyrd",
+  "count": 4,
+  "kind": "Housing (castle)",
+  "source": "https://ravenwoodacademy.com/crafting101-the-wyrd-house/"
+ },
+ {
+  "card": "Spirit Shield",
+  "recipe": "Jars of Mushrooms",
+  "count": 4,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/crafting101-the-wyrd-house/",
+  "note": "The Wyrd needs 2 jars"
+ },
+ {
+  "card": "Colossus",
+  "recipe": "Dino Pillar",
+  "count": 4,
+  "kind": "Housing",
+  "source": "https://www.wizard101.com/forum/crafting/treetop-getaway-8ad6a4145554b48201557599bf6541b7",
+  "note": "Treetop Getaway needs 10 pillars (40 Colossus); from an older forum post"
+ },
+ {
+  "card": "Legion Shield",
+  "recipe": "Spirit Caller Drums",
+  "count": 4,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/crafting101-zafaria/",
+  "note": "Zafaria crafting quest needs 2 drums (8 cards)"
+ },
+ {
+  "card": "Giant",
+  "recipe": "Conga Drum",
+  "count": 2,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/crafting101-zafaria/",
+  "note": "2 needed for the Spirit Caller Drums (4 cards)"
+ },
+ {
+  "card": "Reshuffle",
+  "recipe": "Tea Set",
+  "count": 5,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/crafting101-celestia-pt-2/",
+  "note": "Celestia crafting quest"
+ },
+ {
+  "card": "Polymorph Treant",
+  "recipe": "Seal of the Seven Seas",
+  "count": 5,
+  "kind": "Gear (Amulet)",
+  "source": "https://ravenwoodacademy.com/crafting101-celestia-pt-1/",
+  "note": "\"That Seven Seas Show\" crafting quest"
+ },
+ {
+  "card": "Potent Trap",
+  "recipe": "Eagle War Shield",
+  "count": 1,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/crafting101-azteca/",
+  "note": "Azteca crafting quest"
+ },
+ {
+  "card": "Ra",
+  "recipe": "Eagle War Shield",
+  "count": 2,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/crafting101-azteca/",
+  "note": "Azteca crafting quest"
+ },
+ {
+  "card": "Summon Foulgaze",
+  "recipe": "Monstrodome",
+  "count": 10,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/introduction-to-monstrology/"
+ },
+ {
+  "card": "Summon Lady Blackhope",
+  "recipe": "Monstrodome",
+  "count": 10,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/introduction-to-monstrology/"
+ },
+ {
+  "card": "Summon Lord Nightshade",
+  "recipe": "Monstrodome",
+  "count": 10,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/introduction-to-monstrology/"
+ },
+ {
+  "card": "Life Trap",
+  "recipe": "Rose Piper (music player)",
+  "count": 2,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/tunes-101-guide-to-music-players/"
+ },
+ {
+  "card": "Ice Spear",
+  "recipe": "Ice jewel (random, level 45-65)",
+  "count": 4,
+  "kind": "Jewel",
+  "source": "https://ravenwoodacademy.com/jewels/"
+ },
+ {
+  "card": "Fire Elf",
+  "recipe": "Crimson Book Stand",
+  "count": null,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/crafting-dragonspyre-part-1/",
+  "note": "Dragonspyre crafting quest needs 2; count not given"
+ },
+ {
+  "card": "Fire Bats",
+  "recipe": "Mystic Dragon Fruit (Mega Snack)",
+  "count": 5,
+  "kind": "Snack",
+  "source": "http://ethan.decoux.net/wordpress/?p=1717",
+  "note": "from a 2014 guide"
+ },
+ {
+  "card": "Nature's Wrath",
+  "recipe": "Cherry Tomato (Mega Snack)",
+  "count": 5,
+  "kind": "Snack",
+  "source": "http://ethan.decoux.net/wordpress/?p=1717",
+  "note": "from a 2014 guide"
+ }
+]

@@ -131,6 +131,15 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     dispels, Mutates) and pack/Bazaar cards such as Aegis, Indemnity, Epic and Mass Feint. Add a card there and
     run the script to put it in the list for everyone. Other vendor or pack cards may still be missing: add
     them as your own.
+  * **Crafting**: each card shows which crafting recipes take it and how many (e.g. Sunbird: 22 recipes, up to
+    6 in one), with a keep/sell note against how many you hold ("A recipe takes 10: you have 3, 7 short").
+    Click it for the list with links to the sources, add recipes you know that are missing, filter to
+    **Used in crafting**, or sort by **Most needed for crafting**. About 290 recipe uses of 80 cards:
+    the [Wizard101 Fandom wiki](https://wizard101.fandom.com/)'s recipes (mostly Wizard City to Dragonspyre
+    gear, snacks and Treasure Card recipes) plus newer spell, weapon and house recipes from the
+    [Ravenwood Academy](https://ravenwoodacademy.com/) crafting guides (`scripts/tc_recipes_extra.json`).
+    `scripts/gen_tc_recipes.py --fetch cache.json` rebuilds `src/data/tcRecipes.ts`. Recipes change now and
+    then, so check one in game before selling cards for it.
 * **Backup & sync** (Settings & backup tab): one backup file with everything (characters, decks, spells,
   enemies, presets, pets and gear), or **Google Drive sync** to use the same data on several PCs. Sync keeps a
   file in the app's own hidden folder in your Drive (it can't see your other files), saves a few seconds after

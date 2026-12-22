@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { TREASURE_CARDS } from '../../data/treasureCards';
+import { TC_RECIPES } from '../../data/tcRecipes';
+import { craftingSummary, keepAdvice, newRecipeUse, parseRecipes, recipeIndex, type TcRecipeUse } from '../../engine/tcRecipes';
 import { SPELLS } from '../../data/spells';
 import { BUFFS } from '../../data/buffs';
 import {
@@ -24,23 +26,27 @@ function TcIcon({ school, size = 18 }: { school: TcSchool; size?: number }) {
 
 const KIND_LABEL: Record<TcDef['kind'], string> = { dropped: 'Treasure Card', spell: 'Spell list', custom: 'Yours' };
 
+const BUILT_IN_RECIPES = parseRecipes(TC_RECIPES);
+const RECIPE_KINDS = ['Spell', 'Treasure Card', 'Gear', 'Housing', 'Snack', 'Jewel', 'Other'];
+
 const pipText = (c: TcDef) => (c.pips !== undefined ? `${c.pips} pip${c.pips === 1 ? '' : 's'}` : '');
 
-function meta(c: TcDef): string {
+function meta(c: TcDef, recipes = 0): string {
   return [
     TC_SCHOOL_LABEL[c.school],
     pipText(c),
     c.variant && c.variant !== TC_SCHOOL_LABEL[c.school] ? variantLabel(c.variant) : '',
     c.kind === 'dropped' ? (c.drops ? `dropped by ${c.drops}` : '') : c.kind === 'spell' ? 'from the spell list' : 'your card',
+    recipes ? `in ${recipes} recipe${recipes === 1 ? '' : 's'}` : '',
   ].filter(Boolean).join(' · ');
 }
 
-function CardOption({ c }: { c: TcDef }) {
+function CardOption({ c, recipes }: { c: TcDef; recipes: number }) {
   return (
     <span className="opt-row" title={c.text}>
       <TcIcon school={c.school} size={20} />
       <span className="opt-name">{c.name}{c.variant && <span className="tag">{c.variant}</span>}{c.kind === 'custom' && <span className="tag">yours</span>}</span>
-      <span className="opt-meta">{meta(c)}</span>
+      <span className="opt-meta">{meta(c, recipes)}</span>
     </span>
   );
 }
@@ -84,6 +90,47 @@ function CustomForm({ start, onDone }: { start?: TcDef; onDone: (saved?: TcDef, 
   );
 }
 
+/** The recipes that take a card, what holding `have` of it means, and a form to add your own. */
+function RecipeList({ c, uses, have }: { c: TcDef; uses: TcRecipeUse[]; have: number }) {
+  const { dispatch } = useStore();
+  const [recipe, setRecipe] = useState('');
+  const [count, setCount] = useState(1);
+  const [kind, setKind] = useState('Gear');
+  const add = () => {
+    if (!recipe.trim()) return;
+    dispatch({ type: 'addTcRecipe', use: newRecipeUse(c.name, recipe, count, kind) });
+    setRecipe('');
+  };
+  return (
+    <div className="tc-recipes">
+      <p className="tc-advice"><b>{keepAdvice(uses, have)}</b>
+        {c.variant && uses.length > 0 && <span className="hint"> Recipes may only take the plain {c.name} card, not this version.</span>}
+      </p>
+      {uses.length > 0 && (
+        <ul>
+          {uses.map((u, i) => (
+            <li key={u.id ?? i}>
+              <span className="tc-need">{u.count !== undefined ? `×${u.count}` : '×?'}</span>{' '}
+              <b>{u.recipe}</b> <span className="tag">{u.kind}</span>
+              {u.world && <span className="hint"> {u.world}</span>}
+              {u.note && <span className="hint"> · {u.note}</span>}
+              {u.source && <> · <a href={u.source} target="_blank" rel="noreferrer">source</a></>}
+              {u.id && <> <span className="tag">yours</span> <button className="mini ghost danger" onClick={() => dispatch({ type: 'deleteTcRecipe', id: u.id! })} title="Delete this recipe">✕</button></>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="row gap wrap tc-recipe-add">
+        <span className="hint">Know another recipe that takes {c.name}?</span>
+        <input value={recipe} onChange={(e) => setRecipe(e.target.value)} placeholder="What it crafts" style={{ width: 200 }} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
+        <span className="nowrap"><span className="hint">takes</span> <Num value={count} min={1} width={56} onChange={(v) => setCount(Math.max(1, v))} /></span>
+        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind">{RECIPE_KINDS.map((k) => <option key={k}>{k}</option>)}</select>
+        <button className="small" disabled={!recipe.trim()} onClick={add}>Add recipe</button>
+      </div>
+    </div>
+  );
+}
+
 function PasteList({ catalog, character, onDone }: { catalog: TcDef[]; character: string; onDone: () => void }) {
   const { dispatch } = useStore();
   const [text, setText] = useState('');
@@ -121,7 +168,7 @@ function PasteList({ catalog, character, onDone }: { catalog: TcDef[]; character
   );
 }
 
-type Sort = 'name' | 'count' | 'school';
+type Sort = 'name' | 'count' | 'school' | 'crafting';
 
 export default function TreasureCardsPage() {
   const { state, dispatch } = useStore();
@@ -134,25 +181,32 @@ export default function TreasureCardsPage() {
   const [q, setQ] = useState('');
   const [schools, setSchools] = useState<TcSchool[]>([]);
   const [sort, setSort] = useState<Sort>('name');
+  const [craftOnly, setCraftOnly] = useState(false);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const recipes = useMemo(() => recipeIndex([...BUILT_IN_RECIPES, ...state.customTcRecipes]), [state.customTcRecipes]);
+  const usesOf = (c: TcDef) => recipes.get(c.name.toLowerCase()) ?? [];
+  const toggle = (key: string) => setOpen((o) => { const n = new Set(o); if (n.has(key)) n.delete(key); else n.add(key); return n; });
 
   const options: Option<TcDef>[] = useMemo(() => catalog.map((c) => ({
     key: c.key,
     label: tcKey(c.name, c.variant),
     group: c.kind === 'custom' ? 'Your cards' : c.kind === 'dropped' ? 'Treasure Cards' : 'More spells (if you have a TC of one)',
-    search: `${TC_SCHOOL_LABEL[c.school]} ${c.variant ? variantLabel(c.variant) : ''} ${c.text ?? ''}`,
+    search: `${TC_SCHOOL_LABEL[c.school]} ${c.variant ? variantLabel(c.variant) : ''} ${c.text ?? ''}${recipes.has(c.name.toLowerCase()) ? ' crafting recipe' : ''}`,
     value: c,
-  })), [catalog]);
+  })), [catalog, recipes]);
 
   const info = (h: TcHolding): TcDef => byKey.get(h.key) ?? { key: h.key, name: h.key.replace(/^custom:/, ''), school: 'other', kind: 'custom' };
   const rows = holdings.map((h) => ({ h, c: info(h) }));
   const ql = q.trim().toLowerCase();
   const shown = rows
-    .filter(({ c, h }) => (!schools.length || schools.includes(c.school)) && (!ql || `${tcKey(c.name, c.variant)} ${c.text ?? ''} ${h.note ?? ''}`.toLowerCase().includes(ql)))
-    .sort((a, b) => (sort === 'count' ? b.h.count - a.h.count : sort === 'school' ? TC_SCHOOLS.indexOf(a.c.school) - TC_SCHOOLS.indexOf(b.c.school) : 0)
+    .filter(({ c, h }) => (!craftOnly || usesOf(c).length > 0) && (!schools.length || schools.includes(c.school)) && (!ql || `${tcKey(c.name, c.variant)} ${c.text ?? ''} ${h.note ?? ''}`.toLowerCase().includes(ql)))
+    .sort((a, b) => (sort === 'count' ? b.h.count - a.h.count : sort === 'school' ? TC_SCHOOLS.indexOf(a.c.school) - TC_SCHOOLS.indexOf(b.c.school)
+      : sort === 'crafting' ? craftingSummary(usesOf(b.c)).most - craftingSummary(usesOf(a.c)).most || usesOf(b.c).length - usesOf(a.c).length : 0)
       || a.c.name.localeCompare(b.c.name) || (a.c.variant ?? '').localeCompare(b.c.variant ?? ''));
   const total = holdings.reduce((n, h) => n + h.count, 0);
   const perSchool = new Map<TcSchool, number>();
   for (const { c, h } of rows) perSchool.set(c.school, (perSchool.get(c.school) ?? 0) + h.count);
+  const inCrafting = rows.filter(({ c }) => usesOf(c).length > 0).length;
   const set = (key: string, count: number, note?: string) => dispatch({ type: 'tcSet', character, key, count, note });
   const chars = sortCharacters(state.characters);
 
@@ -172,7 +226,9 @@ export default function TreasureCardsPage() {
           Keep count of the Treasure Cards in each character’s Treasure Card bag. This shows the character you’re playing as;
           switching here switches it everywhere. The list has {catalog.filter((c) => c.kind === 'dropped').length} Treasure Cards and their variants
           (spellement tiers, damage versions, pack versions) from the Wizard101 Central wiki’s drop lists, plus the app’s spell list.
-          Add your own for anything missing.
+          Add your own for anything missing. The <b>Crafting</b> column shows which crafting recipes take a card and how many,
+          to help decide whether to keep or sell it ({BUILT_IN_RECIPES.length} recipe uses of {new Set(BUILT_IN_RECIPES.map((u) => u.card.toLowerCase())).size} cards
+          known; add any you know that are missing).
         </p>
         <div className="row gap wrap tc-add">
           <div className="grow">
@@ -180,7 +236,7 @@ export default function TreasureCardsPage() {
               options={options}
               limit={60}
               placeholder="Add a Treasure Card… (name, school, tier, e.g. colossal, fire elf tier, sun)"
-              renderOption={(o) => <CardOption c={o.value} />}
+              renderOption={(o) => <CardOption c={o.value} recipes={usesOf(o.value).length} />}
               emptyText="Not in the list: use + Your own card"
               onSelect={(c) => dispatch({ type: 'tcAdd', character, items: [{ key: c.key, count: addN }] })}
             />
@@ -203,6 +259,7 @@ export default function TreasureCardsPage() {
           <>
             <div className="row gap wrap tc-filters">
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter…" style={{ width: 180 }} />
+              {inCrafting > 0 && <button className={'chip' + (craftOnly ? ' on' : '')} onClick={() => setCraftOnly((v) => !v)} title="Only cards a crafting recipe takes">🛠 Used in crafting <span className="count">{inCrafting}</span></button>}
               {TC_SCHOOLS.filter((s) => perSchool.has(s)).map((s) => (
                 <button key={s} className={'chip' + (schools.includes(s) ? ' on' : '')} onClick={() => setSchools((l) => (l.includes(s) ? l.filter((x) => x !== s) : [...l, s]))}>
                   <TcIcon school={s} size={14} /> {TC_SCHOOL_LABEL[s]} <span className="count">{perSchool.get(s)}</span>
@@ -213,14 +270,20 @@ export default function TreasureCardsPage() {
                   <option value="name">Name</option>
                   <option value="count">Most first</option>
                   <option value="school">School</option>
+                  <option value="crafting">Most needed for crafting</option>
                 </select>
               </label>
             </div>
             <table className="tc-table">
-              <thead><tr><th /><th>Card</th><th>Count</th><th>Note</th><th /></tr></thead>
+              <thead><tr><th /><th>Card</th><th>Count</th><th>Crafting</th><th>Note</th><th /></tr></thead>
               <tbody>
-                {shown.map(({ h, c }) => (
-                  <tr key={h.key}>
+                {shown.map(({ h, c }) => {
+                  const uses = usesOf(c);
+                  const sum = craftingSummary(uses);
+                  const isOpen = open.has(h.key);
+                  return (
+                  <Fragment key={h.key}>
+                  <tr className={isOpen ? 'open' : ''}>
                     <td><TcIcon school={c.school} /></td>
                     <td>
                       <b>{c.name}</b>{c.variant && <span className="tag" title={variantLabel(c.variant)}>{c.variant}</span>}
@@ -232,13 +295,22 @@ export default function TreasureCardsPage() {
                       <Num value={h.count} min={0} width={56} onChange={(v) => set(h.key, v)} />
                       <button className="mini" onClick={() => set(h.key, h.count + 1)} title="Add one">+</button>
                     </td>
+                    <td className="tc-craft">
+                      <button className={'mini ghost' + (uses.length ? ' has' : '')} onClick={() => toggle(h.key)} title={uses.length ? keepAdvice(uses, h.count) : 'No recipe we know of takes this card: add one'}>
+                        {uses.length ? `🛠 ${uses.length} recipe${uses.length === 1 ? '' : 's'}` : '—'} {isOpen ? '▴' : '▾'}
+                      </button>
+                      {sum.most > 0 && <div className={'hint small' + (h.count < sum.most ? ' short' : '')}>up to {sum.most} in one</div>}
+                    </td>
                     <td><input className="tc-note" value={h.note ?? ''} placeholder="e.g. for Darkmoor" onChange={(e) => set(h.key, h.count, e.target.value)} /></td>
                     <td className="tc-actions">
                       {c.kind === 'custom' && <button className="mini ghost" onClick={() => setPanel(c)}>Edit</button>}
                       <button className="mini danger" onClick={() => set(h.key, 0)} title="Remove">✕</button>
                     </td>
                   </tr>
-                ))}
+                  {isOpen && <tr className="tc-recipe-row"><td /><td colSpan={5}><RecipeList c={c} uses={uses} have={h.count} /></td></tr>}
+                  </Fragment>
+                  );
+                })}
               </tbody>
             </table>
             {shown.length < rows.length && <p className="hint">{rows.length - shown.length} hidden by the filter.</p>}
@@ -249,6 +321,8 @@ export default function TreasureCardsPage() {
         The Treasure Card list comes from the drop lists on the <a href="https://wiki.wizard101central.com/" target="_blank" rel="noreferrer">Wizard101 Central wiki</a>,
         as cached by <a href="https://github.com/Cochonnes/wizard101-companion" target="_blank" rel="noreferrer">wizard101-companion</a>, with schools and older cards
         from the <a href="https://wizard101.fandom.com/" target="_blank" rel="noreferrer">Wizard101 Fandom wiki</a>. Some cards sold only by vendors or in packs may be missing: add them as your own.
+        Crafting recipes come from the Fandom wiki (mostly the older worlds) and the crafting guides at <a href="https://ravenwoodacademy.com/" target="_blank" rel="noreferrer">Ravenwood Academy</a>;
+        recipes change now and then, so check one in game before selling cards for it.
       </p>
     </div>
   );

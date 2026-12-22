@@ -639,3 +639,13 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
 .tc-table td.tc-count, .tc-table td.tc-actions { white-space: nowrap; }
 .tc-table td.tc-count > * { vertical-align: middle; margin-right: 3px; }
 .tc-table td.tc-actions { text-align: right; }
+.tc-table td.tc-craft { white-space: nowrap; }
+.tc-table td.tc-craft button.has { color: var(--text); border-color: var(--gold); }
+.tc-table td.tc-craft .short { color: var(--warn); }
+.tc-table tr.open td { border-bottom: none; }
+.tc-table tr.tc-recipe-row td { border-top: none; padding-top: 0; }
+.tc-recipes { border-left: 3px solid var(--gold); padding: 4px 10px 8px; margin-bottom: 6px; background: color-mix(in srgb, var(--gold) 6%, transparent); border-radius: 0 6px 6px 0; }
+.tc-recipes .tc-advice { margin: 4px 0 6px; }
+.tc-recipes ul { margin: 0 0 8px; padding-left: 4px; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.tc-recipes .tc-need { display: inline-block; min-width: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tc-recipe-add { align-items: center; }

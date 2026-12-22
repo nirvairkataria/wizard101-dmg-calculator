@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""
+Build src/data/tcRecipes.ts: which crafting recipes use each Treasure Card, and how many.
+
+Sources:
+  * The Wizard101 Fandom wiki (https://wizard101.fandom.com): every page in Category:Recipes,
+    Category:Treasure Card Recipes and Category:Treasure Card Reagents. Item, snack and Treasure Card
+    pages list what crafting them takes ("| reagent1 = Ghoul Treasure Card", "| reagentnum1 = 1").
+    That wiki mostly covers the older worlds (Wizard City to Dragonspyre).
+  * scripts/tc_recipes_extra.json: recipes checked by hand from crafting guides (Ravenwood Academy and
+    others), mostly newer spells, weapons and houses. Each entry links its source.
+
+Usage:
+  python3 scripts/gen_tc_recipes.py --fetch cache.json   download the Fandom pages into cache.json, then build
+  python3 scripts/gen_tc_recipes.py cache.json           build from a cache made earlier
+"""
+import json, os, re, sys, time, urllib.parse, urllib.request
+
+here = os.path.dirname(os.path.abspath(__file__))
+API = 'https://wizard101.fandom.com/api.php'
+CATS = ['Category:Recipes', 'Category:Treasure Card Recipes', 'Category:Treasure Card Reagents']
+
+
+def get(params):
+    url = API + '?' + urllib.parse.urlencode({**params, 'format': 'json'})
+    for i in range(4):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'w101-calculator-data/1.0 (fan tool)'})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)
+        except Exception:
+            time.sleep(2 ** i)
+    raise SystemExit('failed: ' + url)
+
+
+def members(cat, ns):
+    out, cont = [], {}
+    while True:
+        d = get({'action': 'query', 'list': 'categorymembers', 'cmtitle': cat, 'cmlimit': 500, 'cmnamespace': ns, **cont})
+        out += [m['title'] for m in d['query']['categorymembers']]
+        if 'continue' not in d:
+            return out
+        cont = {'cmcontinue': d['continue']['cmcontinue']}
+        time.sleep(0.5)
+
+
+def fetch(path):
+    seen, todo, pages = set(), list(CATS), set()
+    while todo:
+        c = todo.pop()
+        if c in seen or len(seen) > 150:
+            continue
+        seen.add(c)
+        pages.update(members(c, 0))
+        todo += members(c, 14)
+        time.sleep(0.4)
+    titles, res = sorted(pages), {}
+    for i in range(0, len(titles), 50):
+        d = get({'action': 'query', 'prop': 'revisions', 'rvprop': 'content', 'rvslots': 'main', 'titles': '|'.join(titles[i:i + 50])})
+        for p in d['query'].get('pages', {}).values():
+            if 'revisions' in p:
+                res[p['title']] = p['revisions'][0]['slots']['main']['*']
+        time.sleep(0.7)
+    json.dump(res, open(path, 'w'))
+    print(f'{len(res)} pages -> {path}')
+
+
+args = sys.argv[1:]
+if args[:1] == ['--fetch']:
+    fetch(args[1])
+    args = args[1:]
+pages = json.load(open(args[0]))
+
+# Card names the tracker knows (a bare reagent name only counts if it is one of these).
+src = open(os.path.join(here, '..', 'src', 'data', 'treasureCards.ts')).read()
+rows_js = json.loads(src.split('export const TREASURE_CARDS = ', 1)[1].rsplit(';', 1)[0])
+known = {r.split('|')[0].lower(): r.split('|')[0] for r in rows_js.split('\n') if r}
+
+clean = lambda v: re.sub(r'[|\n]+', ' ', str(v)).strip()
+field = lambda txt, k: (re.search(r'^\|\s*' + k + r'\s*=[ \t]*(.*)$', txt, re.M) or [None, ''])[1].strip()
+out = {}
+
+for title, txt in pages.items():
+    body = txt.lstrip()
+    if body.startswith('{{Stub}}'):
+        body = body[len('{{Stub}}'):].lstrip()
+    if body.startswith('{{TreasureCardInfobox'):
+        kind, recipe = 'Treasure Card', re.sub(r' (Treasure Card|\(Treasure Card\))$', '', title)
+    elif body.startswith('{{SnackInfobox'):
+        kind, recipe = 'Snack', title
+    elif body.startswith('{{ItemInfobox'):
+        kind, recipe = 'Gear (' + (field(body, 'type') or 'item') + ')', title
+    else:
+        continue
+    world = field(body, 'worldm') or field(body, 'wrldv')
+    for m in re.finditer(r'^\|\s*reagent(\d+)\s*=[ \t]*(.*)$', body, re.M):
+        raw = re.sub(r'\[\[|\]\]', '', m.group(2)).split('|')[-1].strip()
+        if not raw:
+            continue
+        is_tc = bool(re.search(r'Treasure Card\)?$', raw))
+        name = re.sub(r' (Treasure Card|\(Treasure Card\))$', '', raw).strip()
+        if not is_tc and name.lower() not in known:
+            continue
+        name = known.get(name.lower(), name)
+        n = field(body, 'reagentnum' + m.group(1))
+        count = int(n) if n.isdigit() else ''
+        url = 'https://wizard101.fandom.com/wiki/' + urllib.parse.quote(title.replace(' ', '_'))
+        out[(name.lower(), recipe.lower())] = [name, recipe, count, kind, world, url, '']
+
+for e in json.load(open(os.path.join(here, 'tc_recipes_extra.json'))):
+    out[(e['card'].lower(), e['recipe'].lower())] = [
+        e['card'], e['recipe'], e['count'] if e.get('count') is not None else '', e['kind'], e.get('world', ''), e['source'], e.get('note', '')]
+
+rows = sorted(('|'.join(clean(x) for x in r) for r in out.values()), key=str.lower)
+dest = os.path.join(here, '..', 'src', 'data', 'tcRecipes.ts')
+with open(dest, 'w') as fh:
+    fh.write('// Generated by scripts/gen_tc_recipes.py from the Wizard101 Fandom wiki and scripts/tc_recipes_extra.json.\n')
+    fh.write('// Do not edit by hand. Each row: card|recipe|how many it takes (blank = not known)|kind|world|source|note\n')
+    fh.write('export const TC_RECIPES = ' + json.dumps('\n'.join(rows)) + ';\n')
+print(f'{len(rows)} recipe uses of {len({r.split("|")[0].lower() for r in rows})} cards -> {dest}')

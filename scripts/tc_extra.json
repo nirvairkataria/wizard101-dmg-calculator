@@ -215,5 +215,48 @@
   "name": "Polymorph Mander",
   "school": "moon",
   "from": "Central wiki Moon Treasure Cards"
+ },
+ {
+  "name": "Fire Bats",
+  "school": "fire",
+  "pips": 2,
+  "text": "Fire damage",
+  "from": "crafting guides"
+ },
+ {
+  "name": "Ice Spear",
+  "school": "ice",
+  "text": "Used in jewel recipes",
+  "from": "Ravenwood Academy jewel guide"
+ },
+ {
+  "name": "Polymorph Ninja",
+  "school": "moon",
+  "from": "Celestial Observatory recipe"
+ },
+ {
+  "name": "Wintermoon",
+  "school": "ice",
+  "pips": 5,
+  "text": "495 Ice damage and stuns for 1 round",
+  "from": "Ravenwood Academy crafting guide"
+ },
+ {
+  "name": "Summon Foulgaze",
+  "school": "other",
+  "text": "Monstrology card",
+  "from": "Ravenwood Academy Monstrology guide"
+ },
+ {
+  "name": "Summon Lady Blackhope",
+  "school": "other",
+  "text": "Monstrology card",
+  "from": "Ravenwood Academy Monstrology guide"
+ },
+ {
+  "name": "Summon Lord Nightshade",
+  "school": "other",
+  "text": "Monstrology card",
+  "from": "Ravenwood Academy Monstrology guide"
  }
 ]
