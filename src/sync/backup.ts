@@ -93,7 +93,7 @@ export function isBlank(b: FullBackup): boolean {
   const s = summarize(b);
   if (s.pets || s.gear || s.decks || s.characters > 1) return false;
   const m = (b.data.main ?? {}) as Record<string, unknown>;
-  if (['customSpells', 'savedEnemies', 'buffPresets'].some((k) => len(m[k]))) return false;
+  if (['customSpells', 'savedEnemies', 'buffPresets', 'spellPresets'].some((k) => len(m[k]))) return false;
   const p = m.player as { schools?: Record<string, Record<string, number>>; maxHealth?: number } | undefined;
   const statsSet = !!p && (!!p.maxHealth || Object.values(p.schools ?? {}).some((st) => Object.values(st ?? {}).some((v) => v)));
   return !statsSet;

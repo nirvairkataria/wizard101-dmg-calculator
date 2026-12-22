@@ -219,6 +219,39 @@ export interface BuffPreset {
   aura?: BuffInstance | null;
 }
 
+/** One kind of buff a spell preset puts on, and how many copies. */
+export interface SpellPresetBuff {
+  def: BuffDef;
+  count: number;
+  source: SourceId;
+  /** Which bubble; left out = its usual side. */
+  side?: 'you' | 'enemy';
+}
+
+/** One kind of DoT/HoT a spell preset puts on, and how many copies (they all tick each round). */
+export interface SpellPresetEffect {
+  kind: 'dot' | 'hot';
+  on: 'you' | 'enemy';
+  name: string;
+  school: School;
+  perTick: number;
+  rounds: number;
+  copies: number;
+}
+
+/** A spell that puts several buffs, debuffs, DoTs or HoTs on at once (e.g. Threefold Fever: three -65% healing debuffs). */
+export interface SpellPreset {
+  id: string;
+  name: string;
+  school?: BuffDef['castSchool'];
+  pips?: number;
+  note?: string;
+  buffs: SpellPresetBuff[];
+  effects: SpellPresetEffect[];
+  /** Comes with the app (can't be deleted, but can be loaded, changed and saved as your own). */
+  builtIn?: boolean;
+}
+
 export interface Settings {
   /** Order charms on your bubble are read in. */
   charmOrder: 'fifo' | 'lifo';

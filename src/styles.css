@@ -611,3 +611,12 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
 .add-effect-row { margin-bottom: 4px; align-items: center; }
 .add-effect .copies { display: inline-flex; align-items: center; gap: 4px; }
 .nowrap { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.spell-quick { width: 260px; max-width: 100%; }
+.spell-loaded { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
+.mass-add .preset-save { display: inline-flex; gap: 4px; align-items: center; }
+.mass-add .preset-save input { width: 200px; }
+.buff-search { flex-wrap: wrap; }
+.buff-search > .grow { min-width: 280px; }
+.spell-quick { flex: 1 1 220px; width: auto; }
+.spell-quick .search-options { min-width: 420px; right: 0; left: auto; }
+.mass-add .search-options { min-width: 420px; }

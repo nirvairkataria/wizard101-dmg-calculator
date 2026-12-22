@@ -4,7 +4,8 @@ import { customBuffDefs } from '../data/customBuff';
 import { SOURCES, SOURCE_BY_ID } from '../data/sources';
 import { CAST_SCHOOL_COLOR } from '../data/schools';
 import { makeBuff } from '../engine/defaults';
-import type { BuffDef, BuffInstance, BuffPreset, SourceId } from '../engine/types';
+import type { BuffDef, BuffInstance, BuffPreset, Settings, SourceId, SpellPreset, SpellPresetEffect } from '../engine/types';
+import { BUILT_IN_SPELL_PRESETS, spellPresetSummary } from '../data/spellPresets';
 import { focusedFoe, slotOf, useStore } from '../state/store';
 import { FoeTabs } from './Foes';
 import { EffectSection } from './Effects';
@@ -12,7 +13,7 @@ import { Icon } from './Icon';
 import { useDeckLead } from './DeckInUse';
 import { pileFor } from '../engine/deck';
 import { SearchSelect, type Option } from './SearchSelect';
-import { AffectsPicker, Num, affectsLabel } from './common';
+import { AffectsPicker, Num, SchoolSelect, affectsLabel } from './common';
 
 export type BuffStatus = 'used' | 'dup' | 'active' | 'gambit' | 'idle';
 
@@ -103,45 +104,119 @@ export function BuffPicker({ onPick, placeholder, filter, custom, forEnemy, lead
 }
 
 interface MassEntry { key: string; def: BuffDef; count: number; source: SourceId; side: 'auto' | 'you' | 'enemy' }
+interface MassEffect extends SpellPresetEffect { key: string }
 
-/** Build a list of buffs and debuffs (with how many of each) and add them all at once, e.g. for a spell that casts several. */
+let keySeq = 0;
+const newKey = () => 'm' + ++keySeq;
+const spellId = (name: string) => 'spell-' + name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+/** Every copy a spell preset puts on, ready for the addBuffs action. */
+export function expandSpell(p: Pick<SpellPreset, 'buffs' | 'effects'>, settings: Settings) {
+  return {
+    buffs: p.buffs.flatMap((x) => Array.from({ length: Math.max(1, x.count) }, () => ({ buff: makeBuff(x.def, x.source, settings), side: x.side }))),
+    effects: p.effects.flatMap(({ copies, ...e }) => Array.from({ length: Math.max(1, copies) }, () => e)),
+  };
+}
+
+function SpellOptionRow({ p }: { p: SpellPreset }) {
+  const first = p.buffs[0]?.def;
+  return (
+    <span className="opt-row" title={p.note}>
+      <Icon name={first ? first.category : p.effects[0]?.kind ?? 'blade'} size={20} color={CAST_SCHOOL_COLOR[p.school ?? first?.castSchool ?? 'balance']} />
+      <span className="opt-name">{p.name}{!p.builtIn && <span className="tag">yours</span>}</span>
+      <span className="opt-meta">{p.pips ? `${p.pips} pip${p.pips > 1 ? 's' : ''} · ` : ''}{spellPresetSummary(p)}</span>
+    </span>
+  );
+}
+
+/** Search your saved spells and the built-in ones (Threefold Fever, Anubis' Bite, ...). */
+export function SpellPresetPicker({ onPick, placeholder }: { onPick: (p: SpellPreset) => void; placeholder?: string }) {
+  const { state } = useStore();
+  const options: Option<SpellPreset>[] = useMemo(() => [
+    ...state.spellPresets.map((p) => ({ p, group: 'Your spells' })),
+    ...BUILT_IN_SPELL_PRESETS.map((p) => ({ p, group: 'Spells that put on several' })),
+  ].map(({ p, group }) => ({
+    key: p.id, label: p.name, group, value: p,
+    search: `${p.school ?? ''} ${spellPresetSummary(p)} ${p.note ?? ''} ${p.buffs.map((b) => b.def.category).join(' ')} ${p.effects.map((e) => e.kind).join(' ')}`,
+    render: <SpellOptionRow p={p} />,
+  })), [state.spellPresets]);
+  return <SearchSelect options={options} onSelect={onPick} placeholder={placeholder ?? 'Spell presets… (e.g. threefold fever)'} />;
+}
+
+/**
+ * Build a list of buffs, debuffs, DoTs and HoTs (with how many of each) and add them all at once,
+ * e.g. for a spell that casts several. Load a spell preset into it, or save the list as one.
+ */
 function MassAddBuffs({ onDone }: { onDone: () => void }) {
   const { state, dispatch } = useStore();
   const [list, setList] = useState<MassEntry[]>([]);
+  const [effects, setEffects] = useState<MassEffect[]>([]);
+  const [loaded, setLoaded] = useState<SpellPreset | null>(null);
+  const [saveName, setSaveName] = useState<string | null>(null);
   const pick = (def: BuffDef) => setList((l) => {
     const i = l.findIndex((x) => x.def.id === def.id && x.def.name === def.name);
     return i >= 0 ? l.map((x, j) => (j === i ? { ...x, count: x.count + 1 } : x)) : [...l, { key: newKey(), def, count: 1, source: 'deck', side: 'auto' }];
   });
+  const load = (p: SpellPreset) => {
+    setList(p.buffs.map((x) => ({ key: newKey(), def: x.def, count: x.count, source: x.source, side: x.side ?? 'auto' })));
+    setEffects(p.effects.map((e) => ({ ...e, key: newKey() })));
+    setLoaded(p);
+    setSaveName(null);
+  };
   const edit = (key: string, p: Partial<MassEntry>) => setList((l) => l.map((x) => (x.key === key ? { ...x, ...p } : x)));
-  const total = list.reduce((n, x) => n + x.count, 0);
+  const editEffect = (key: string, p: Partial<MassEffect>) => setEffects((l) => l.map((x) => (x.key === key ? { ...x, ...p } : x)));
+  const addEffect = () => setEffects((l) => [...l, { key: newKey(), kind: 'dot', on: 'enemy', name: '', school: 'fire', perTick: 100, rounds: 3, copies: 1 }]);
+  const current = (): Pick<SpellPreset, 'buffs' | 'effects'> => ({
+    buffs: list.map((x) => ({ def: x.def, count: x.count, source: x.source, ...(x.side === 'auto' ? {} : { side: x.side }) })),
+    effects: effects.map(({ key: _k, ...e }) => ({ ...e, name: e.name.trim() || loaded?.name || (e.kind === 'hot' ? 'Heal over time' : 'Damage over time') })),
+  });
+  const total = list.reduce((n, x) => n + x.count, 0) + effects.reduce((n, x) => n + x.copies, 0);
   // Copies of one spell from one source: only one counts per hit, the rest wait.
   const waits = list.some((x) => x.count > 1 && x.def.layer !== 'aura' && x.def.layer !== 'global');
   const add = () => {
-    const buffs = list.flatMap((x) => Array.from({ length: x.count }, () => ({ buff: makeBuff(x.def, x.source, state.settings), side: x.side === 'auto' ? undefined : x.side })));
-    dispatch({ type: 'addBuffs', buffs });
+    dispatch({ type: 'addBuffs', ...expandSpell(current(), state.settings) });
     onDone();
   };
+  const name = saveName?.trim() ?? '';
+  const mine = state.spellPresets.find((p) => p.id === spellId(name));
+  const save = () => {
+    if (!name || !total) return;
+    dispatch({ type: 'saveSpellPreset', preset: { id: spellId(name), name, school: loaded?.school ?? list[0]?.def.castSchool, pips: loaded?.pips, note: loaded?.name === name ? loaded?.note : undefined, ...current() } });
+    setLoaded({ id: spellId(name), name, ...current() });
+    setSaveName(null);
+  };
+  const loadedMine = loaded && state.spellPresets.some((p) => p.id === loaded.id);
   return (
     <div className="mass-add">
       <div className="row gap wrap mass-head">
         <b>Add several at once</b>
-        <span className="hint">Pick each buff or debuff the spell gives. Picking one again adds another copy.</span>
+        <span className="hint">Load a spell preset, or pick each buff or debuff the spell gives. Picking one again adds another copy.</span>
       </div>
-      <BuffPicker onPick={pick} placeholder="Pick a buff or debuff to add to the list… (e.g. stormblade, feint)" />
+      <div className="row gap wrap">
+        <div className="grow"><SpellPresetPicker onPick={load} placeholder="Load a spell preset… (e.g. threefold fever, anubis, traps)" /></div>
+        <div className="grow"><BuffPicker onPick={pick} placeholder="Add a buff or debuff to the list… (e.g. stormblade, feint)" /></div>
+      </div>
+      {loaded && (
+        <p className="hint spell-loaded">
+          <b>{loaded.name}</b>{loaded.pips ? ` (${loaded.pips} pips)` : ''}{loaded.note ? `: ${loaded.note}` : ''}
+          {loadedMine && <button className="mini ghost danger" onClick={() => { if (confirm(`Delete your spell “${loaded.name}”?`)) { dispatch({ type: 'deleteSpellPreset', id: loaded.id }); setLoaded(null); } }}>Delete saved spell</button>}
+        </p>
+      )}
       {list.length > 0 && (
         <ol className="mass-list">
           {list.map((x) => (
             <li key={x.key} className="row gap wrap">
               <Icon name={x.def.category} size={20} color={CAST_SCHOOL_COLOR[x.def.castSchool]} />
               <span className="mass-name">{x.def.name}</span>
-              <span className="hint">{valueLabel(x.def)}</span>
+              <span className="hint">{valueLabel(x.def)} {x.def.stat === 'pierce' ? 'pierce' : CATEGORY_LABEL[x.def.category].toLowerCase()}</span>
               <span className="row gap"><span className="hint">×</span><Num value={x.count} min={1} max={20} width={48} title="How many copies" onChange={(v) => edit(x.key, { count: Math.max(1, Math.min(20, v)) })} /></span>
               {x.def.layer !== 'aura' && x.def.layer !== 'global' && (
                 <select className={`source-btn src-${x.source}`} value={x.source} title="Source: copies of the same spell from the same source don't stack" onChange={(e) => edit(x.key, { source: e.target.value as SourceId })}>
                   {SOURCES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
                 </select>
               )}
-              {state.settings.showAdvanced && (
+              {(x.def.layer === 'ward' || x.def.layer === 'charm') && <AffectsPicker value={x.def.affects} onChange={(affects) => edit(x.key, { def: { ...x.def, affects } })} />}
+              {(state.settings.showAdvanced || x.side !== 'auto') && (
                 <select value={x.side} onChange={(e) => edit(x.key, { side: e.target.value as MassEntry['side'] })} title="Which bubble it goes on">
                   <option value="auto">Auto side</option>
                   <option value="you">On you</option>
@@ -153,18 +228,52 @@ function MassAddBuffs({ onDone }: { onDone: () => void }) {
           ))}
         </ol>
       )}
+      {effects.length > 0 && (
+        <ol className="mass-list">
+          {effects.map((e) => (
+            <li key={e.key} className="row gap wrap">
+              <Icon name={e.kind} size={20} />
+              <select value={e.kind} onChange={(ev) => editEffect(e.key, { kind: ev.target.value as 'dot' | 'hot' })} aria-label="Kind">
+                <option value="dot">DoT</option>
+                <option value="hot">HoT</option>
+              </select>
+              <select value={e.on} onChange={(ev) => editEffect(e.key, { on: ev.target.value as 'you' | 'enemy' })} aria-label="On">
+                <option value="enemy">on the enemy</option>
+                <option value="you">on you</option>
+              </select>
+              <input value={e.name} placeholder={loaded?.name ?? 'Name'} onChange={(ev) => editEffect(e.key, { name: ev.target.value })} style={{ width: 130 }} aria-label="Name" />
+              <SchoolSelect value={e.school} onChange={(school) => editEffect(e.key, { school })} />
+              <span className="nowrap"><Num value={e.perTick} width={64} onChange={(perTick) => editEffect(e.key, { perTick })} title="Amount per round" /> <span className="hint">a round ×</span></span>
+              <span className="nowrap"><Num value={e.rounds} min={1} width={40} onChange={(rounds) => editEffect(e.key, { rounds })} /> <span className="hint">rounds</span></span>
+              <span className="nowrap"><span className="hint">copies</span> <Num value={e.copies} min={1} max={10} width={40} onChange={(v) => editEffect(e.key, { copies: Math.max(1, Math.min(10, v)) })} /></span>
+              <button className="mini danger" onClick={() => setEffects((l) => l.filter((y) => y.key !== e.key))} title="Take off the list">✕</button>
+            </li>
+          ))}
+        </ol>
+      )}
       {waits && <p className="hint">Copies of the same spell from the same source don’t stack in one hit: one is used and the rest show <span className="badge badge-dup">duplicate, waits</span> until later hits. Pick a different source for copies that do stack.</p>}
-      <div className="row gap">
-        <button className="small primary" disabled={!total} onClick={add}>Add {total || ''} {total === 1 ? 'buff' : 'buffs'}</button>
-        <button className="small ghost" onClick={onDone}>Cancel</button>
-        {list.length > 0 && <button className="small ghost" onClick={() => setList([])}>Clear list</button>}
+      {effects.some((e) => e.copies > 1) || effects.length > 1 ? <p className="hint">DoTs and HoTs are different: every copy ticks each round.</p> : null}
+      <div className="row gap wrap">
+        <button className="small primary" disabled={!total} onClick={add}>Add {total || ''}</button>
+        <button className="small ghost" onClick={addEffect}>+ DoT / HoT</button>
+        {saveName === null ? (
+          <button className="small ghost" disabled={!total} title="Save this list as a spell preset to load in one click next time" onClick={() => setSaveName(loaded?.name ?? '')}>Save as spell…</button>
+        ) : (
+          <span className="preset-save">
+            <input autoFocus value={saveName} placeholder="Spell name, e.g. Threefold Fever" list="spell-preset-names"
+              onChange={(e) => setSaveName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setSaveName(null); }} />
+            <datalist id="spell-preset-names">{state.spellPresets.map((p) => <option key={p.id} value={p.name} />)}</datalist>
+            <button className="mini" disabled={!name || !total} onClick={save}>{mine ? 'Overwrite' : 'Save'}</button>
+            <button className="mini ghost" onClick={() => setSaveName(null)}>Cancel</button>
+          </span>
+        )}
+        <button className="small ghost" onClick={onDone}>Close</button>
+        {(list.length > 0 || effects.length > 0) && <button className="small ghost" onClick={() => { setList([]); setEffects([]); setLoaded(null); }}>Clear list</button>}
       </div>
     </div>
   );
 }
-
-let keySeq = 0;
-const newKey = () => 'm' + ++keySeq;
 
 export function BuffSearch() {
   const { state, dispatch } = useStore();
@@ -189,7 +298,10 @@ export function BuffSearch() {
           <option value="enemy">On the enemy</option>
         </select>
       )}
-      <button className="small" onClick={() => setMass(true)} title="Add several buffs and debuffs at once, e.g. a spell that casts more than one">+ Add several</button>
+      <div className="spell-quick" title="Spells that put several buffs, debuffs, DoTs or HoTs on at once: picking one adds them all">
+        <SpellPresetPicker onPick={(p) => dispatch({ type: 'addBuffs', ...expandSpell(p, state.settings) })} />
+      </div>
+      <button className="small" onClick={() => setMass(true)} title="Add several buffs, debuffs, DoTs and HoTs at once, and save them as a spell preset">+ Add several</button>
     </div>
   );
 }

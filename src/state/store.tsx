@@ -7,7 +7,7 @@ import { allCards, copiesLeft, fixLoadout, PILES, pileFor, spend, usedKey, type 
 import { HAND_SIZE } from '../engine/draws';
 import { SPELLS } from '../data/spells';
 import { BUFF_BY_ID } from '../data/buffs';
-import type { BuffInstance, BuffPreset, EnemyStats, Foe, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef } from '../engine/types';
+import type { BuffInstance, BuffPreset, EnemyStats, Foe, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef, SpellPreset, SpellPresetEffect } from '../engine/types';
 
 /** Editable copy of the selected spell (all numbers can be overridden by the user). */
 export interface SpellDraft {
@@ -53,6 +53,8 @@ export interface AppState {
   customSpells: SpellDef[];
   savedEnemies: SavedEnemy[];
   buffPresets: BuffPreset[];
+  /** Your saved spells that put several buffs/DoTs on at once. */
+  spellPresets: SpellPreset[];
   /** Deck loadouts (Deck builder tab). */
   decks: DeckLoadout[];
   /** The loadout shown in the Deck builder. */
@@ -88,8 +90,10 @@ export type Action =
   | { type: 'reconcile'; castId: string; mods: ReconcileMods }
   /** Cast, then set the damage each target actually took (castId → damage seen in game). */
   | { type: 'castConfirmed'; battle: BattleState; actual: Record<string, number> }
-  /** Several buffs at once (one Undo step), in order. */
-  | { type: 'addBuffs'; buffs: { buff: BuffInstance; side?: 'you' | 'enemy' }[] }
+  /** Several buffs (and DoTs/HoTs) at once, in order: one Undo step. */
+  | { type: 'addBuffs'; buffs: { buff: BuffInstance; side?: 'you' | 'enemy' }[]; effects?: Omit<SpellPresetEffect, 'copies'>[] }
+  | { type: 'saveSpellPreset'; preset: SpellPreset }
+  | { type: 'deleteSpellPreset'; id: string }
   /** Several DoTs/HoTs by hand at once (one Undo step). */
   | { type: 'addEffects'; effects: { kind: 'dot' | 'hot'; on: 'you' | 'enemy'; name: string; school: School; perTick: number; rounds: number }[] }
   | { type: 'updateBuff'; buff: BuffInstance }
@@ -137,7 +141,7 @@ export function load(): AppState {
   const me = newCharacter();
   const base: AppState = {
     player: me.stats, characters: [me], activeCharacter: me.id, foes: [first], aoeSkip: [], settings: defaultSettings(), battle: { ...emptyBattle(), focus: first.uid },
-    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false, deckStats: true,
+    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], spellPresets: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false, deckStats: true,
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -154,6 +158,7 @@ export function load(): AppState {
       ...rest,
       foes,
       aoeSkip: saved.aoeSkip ?? [],
+      spellPresets: Array.isArray(saved.spellPresets) ? saved.spellPresets.filter((p: Partial<SpellPreset>) => p && typeof p.id === 'string' && Array.isArray(p.buffs)).map((p: SpellPreset) => ({ ...p, effects: Array.isArray(p.effects) ? p.effects : [] })) : [],
       decks: Array.isArray(saved.decks) ? saved.decks.map(fixLoadout) : [],
       player: { ...base.player, ...saved.player, schools: { ...base.player.schools, ...saved.player?.schools } },
       characters: Array.isArray(saved.characters) ? saved.characters.filter((c: Partial<Character>) => c && typeof c.id === 'string').map(fixCharacter) : [],
@@ -354,7 +359,13 @@ function reduce(s: AppState, a: Action): AppState {
       const nb = a.fromDeck ? spendFromDeck(s, b, a.buff.defId && 'buff:' + a.buff.defId) : b;
       return withSnapshot(s, placeBuff(nb, a.buff, a.side));
     }
-    case 'addBuffs': return a.buffs.length ? withSnapshot(s, a.buffs.reduce((acc, x) => placeBuff(acc, x.buff, x.side), b)) : s;
+    case 'addBuffs': {
+      if (!a.buffs.length && !a.effects?.length) return s;
+      const withBuffs = a.buffs.reduce((acc, x) => placeBuff(acc, x.buff, x.side), b);
+      return withSnapshot(s, (a.effects ?? []).reduce((acc, e) => addManualEffect(acc, e), withBuffs));
+    }
+    case 'saveSpellPreset': return { ...s, spellPresets: [...s.spellPresets.filter((x) => x.id !== a.preset.id), { ...a.preset, builtIn: undefined }].sort((x, y) => x.name.localeCompare(y.name)) };
+    case 'deleteSpellPreset': return { ...s, spellPresets: s.spellPresets.filter((x) => x.id !== a.id) };
     case 'addEffects': return a.effects.length ? withSnapshot(s, a.effects.reduce((acc, e) => addManualEffect(acc, e), b)) : s;
     case 'updateBuff': {
       if (b.aura?.uid === a.buff.uid) return { ...s, battle: { ...b, aura: a.buff } };

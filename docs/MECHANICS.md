@@ -142,6 +142,10 @@ and a **copies** count for identical ones): every DoT and HoT ticks each round, 
 **+ Add several** next to the buff search does the same for buffs and debuffs (pick each one, set how many
 copies and their source, then add them all). Copies of the same spell from the same source still don't stack
 in one hit: one is used and the rest wait. Either way the whole batch is one **Undo** step.
+**Spell presets** do the same for a whole spell (built-in ones are listed in `src/data/spellPresets.ts`, with
+numbers from each card's description; "up to N" spells such as Blizzotaur and Delusion start at the maximum, so
+set the copies to what was removed). Each copy is named after its spell, which is what makes them one spell for
+stacking. Pierce charms (Dark Trickster) are tracked but not counted.
 Turn on *Advanced* (Buffs & debuffs) to choose which bubble a buff goes on.
 
 ## Reconciling a cast

@@ -45,6 +45,12 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   added in one go: the form takes several rows and a copies count, and they all tick each round.
   **+ Add several** (next to the buff search) adds a list of buffs and debuffs with copies in one step; copies of
   the same spell from the same source still don't stack in one hit.
+* **Spell presets** (the box next to the buff search) add everything a spell puts on in one click, e.g.
+  Threefold Fever puts three -65% healing debuffs on the enemy. About 30 come built in (spells with ×2/×3 blades,
+  traps, weaknesses, shields, or a HoT: Anubis' Bite, Ammut's Rage, Mark of Shu, Woe of Shu, Nested Darkness,
+  Sprite Swarm, ...). In **+ Add several** you can load one, change the copies, sources and schools, add DoTs and
+  HoTs, and **Save as spell** to keep your own. Copies from one cast are named after the spell, so only one is
+  used per hit; every DoT/HoT copy ticks each round.
   There is also **Undo** and a combat log.
 * **Damage ranges**: give any hit of a custom spell a min–max range (**± range**). The calculator aims at
   the middle, or pick min/avg/max. When you **Cast** a spell with a range, a popup asks what each enemy
