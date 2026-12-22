@@ -108,7 +108,9 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   * Setting it up needs a free Google client ID, once: create a Google Cloud project, enable the Google Drive
     API, set up the Google Auth Platform (External, with you as a test user), and create a **Web application**
     client with the site's address (e.g. `https://nirvairkataria.github.io`) as an authorized JavaScript origin.
-    Paste the client ID into the app, or build with `VITE_GOOGLE_CLIENT_ID` set so nobody has to.
+    Paste the client ID into the app, or build with `VITE_GOOGLE_CLIENT_ID` set so nobody has to. The live
+    site's ID is in `.env`. To sync from `npm run dev`, add `http://localhost:5173` as another authorized
+    origin.
 
 See [`docs/MECHANICS.md`](docs/MECHANICS.md) for the rules the calculator uses and how confident we are in each.
 
