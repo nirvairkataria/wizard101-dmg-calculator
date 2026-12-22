@@ -102,9 +102,74 @@ export function BuffPicker({ onPick, placeholder, filter, custom, forEnemy, lead
   return <SearchSelect options={options} leadOptions={leadOptions} extraOptions={extraOptions} placeholder={placeholder ?? 'Add a buff or debuff… (e.g. stormblade, tower, feint), or type any name'} onSelect={(d, o) => onPick(d, o.key.startsWith('deck:'))} />;
 }
 
+interface MassEntry { key: string; def: BuffDef; count: number; source: SourceId; side: 'auto' | 'you' | 'enemy' }
+
+/** Build a list of buffs and debuffs (with how many of each) and add them all at once, e.g. for a spell that casts several. */
+function MassAddBuffs({ onDone }: { onDone: () => void }) {
+  const { state, dispatch } = useStore();
+  const [list, setList] = useState<MassEntry[]>([]);
+  const pick = (def: BuffDef) => setList((l) => {
+    const i = l.findIndex((x) => x.def.id === def.id && x.def.name === def.name);
+    return i >= 0 ? l.map((x, j) => (j === i ? { ...x, count: x.count + 1 } : x)) : [...l, { key: newKey(), def, count: 1, source: 'deck', side: 'auto' }];
+  });
+  const edit = (key: string, p: Partial<MassEntry>) => setList((l) => l.map((x) => (x.key === key ? { ...x, ...p } : x)));
+  const total = list.reduce((n, x) => n + x.count, 0);
+  // Copies of one spell from one source: only one counts per hit, the rest wait.
+  const waits = list.some((x) => x.count > 1 && x.def.layer !== 'aura' && x.def.layer !== 'global');
+  const add = () => {
+    const buffs = list.flatMap((x) => Array.from({ length: x.count }, () => ({ buff: makeBuff(x.def, x.source, state.settings), side: x.side === 'auto' ? undefined : x.side })));
+    dispatch({ type: 'addBuffs', buffs });
+    onDone();
+  };
+  return (
+    <div className="mass-add">
+      <div className="row gap wrap mass-head">
+        <b>Add several at once</b>
+        <span className="hint">Pick each buff or debuff the spell gives. Picking one again adds another copy.</span>
+      </div>
+      <BuffPicker onPick={pick} placeholder="Pick a buff or debuff to add to the list… (e.g. stormblade, feint)" />
+      {list.length > 0 && (
+        <ol className="mass-list">
+          {list.map((x) => (
+            <li key={x.key} className="row gap wrap">
+              <Icon name={x.def.category} size={20} color={CAST_SCHOOL_COLOR[x.def.castSchool]} />
+              <span className="mass-name">{x.def.name}</span>
+              <span className="hint">{valueLabel(x.def)}</span>
+              <span className="row gap"><span className="hint">×</span><Num value={x.count} min={1} max={20} width={48} title="How many copies" onChange={(v) => edit(x.key, { count: Math.max(1, Math.min(20, v)) })} /></span>
+              {x.def.layer !== 'aura' && x.def.layer !== 'global' && (
+                <select className={`source-btn src-${x.source}`} value={x.source} title="Source: copies of the same spell from the same source don't stack" onChange={(e) => edit(x.key, { source: e.target.value as SourceId })}>
+                  {SOURCES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              )}
+              {state.settings.showAdvanced && (
+                <select value={x.side} onChange={(e) => edit(x.key, { side: e.target.value as MassEntry['side'] })} title="Which bubble it goes on">
+                  <option value="auto">Auto side</option>
+                  <option value="you">On you</option>
+                  <option value="enemy">On the enemy</option>
+                </select>
+              )}
+              <button className="mini danger" onClick={() => setList((l) => l.filter((y) => y.key !== x.key))} title="Take off the list">✕</button>
+            </li>
+          ))}
+        </ol>
+      )}
+      {waits && <p className="hint">Copies of the same spell from the same source don’t stack in one hit: one is used and the rest show <span className="badge badge-dup">duplicate, waits</span> until later hits. Pick a different source for copies that do stack.</p>}
+      <div className="row gap">
+        <button className="small primary" disabled={!total} onClick={add}>Add {total || ''} {total === 1 ? 'buff' : 'buffs'}</button>
+        <button className="small ghost" onClick={onDone}>Cancel</button>
+        {list.length > 0 && <button className="small ghost" onClick={() => setList([])}>Clear list</button>}
+      </div>
+    </div>
+  );
+}
+
+let keySeq = 0;
+const newKey = () => 'm' + ++keySeq;
+
 export function BuffSearch() {
   const { state, dispatch } = useStore();
   const [side, setSide] = useState<'auto' | 'you' | 'enemy'>('auto');
+  const [mass, setMass] = useState(false);
   const lead = useDeckLead<BuffDef>('buff', (c) => c.buff, (c) => <BuffOptionRow def={c.buff!} />);
   const add = (def: BuffDef, fromDeck?: boolean) => {
     // A copy from the deck in use: main deck first, then item cards, then Treasure Cards (sets the buff's source).
@@ -113,6 +178,7 @@ export function BuffSearch() {
     const source: SourceId = pile === 'tc' ? 'tc' : pile === 'item' ? 'item' : 'deck';
     dispatch({ type: 'addBuff', buff: makeBuff(def, source, state.settings), side: side === 'auto' ? undefined : side, fromDeck });
   };
+  if (mass) return <MassAddBuffs onDone={() => setMass(false)} />;
   return (
     <div className="row gap buff-search">
       <div className="grow"><BuffPicker onPick={add} leadOptions={lead} /></div>
@@ -123,6 +189,7 @@ export function BuffSearch() {
           <option value="enemy">On the enemy</option>
         </select>
       )}
+      <button className="small" onClick={() => setMass(true)} title="Add several buffs and debuffs at once, e.g. a spell that casts more than one">+ Add several</button>
     </div>
   );
 }

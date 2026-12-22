@@ -88,6 +88,10 @@ export type Action =
   | { type: 'reconcile'; castId: string; mods: ReconcileMods }
   /** Cast, then set the damage each target actually took (castId → damage seen in game). */
   | { type: 'castConfirmed'; battle: BattleState; actual: Record<string, number> }
+  /** Several buffs at once (one Undo step), in order. */
+  | { type: 'addBuffs'; buffs: { buff: BuffInstance; side?: 'you' | 'enemy' }[] }
+  /** Several DoTs/HoTs by hand at once (one Undo step). */
+  | { type: 'addEffects'; effects: { kind: 'dot' | 'hot'; on: 'you' | 'enemy'; name: string; school: School; perTick: number; rounds: number }[] }
   | { type: 'updateBuff'; buff: BuffInstance }
   | { type: 'removeBuff'; uid: string }
   | { type: 'moveBuff'; uid: string; dir: -1 | 1 }
@@ -246,6 +250,16 @@ export function slotOf(b: Pick<BuffInstance, 'layer' | 'stat' | 'onEnemy'>): 'yo
   return b.stat === 'healing' ? 'you' : 'enemy';
 }
 
+/** Put a buff on its bubble: an aura on whichever side was picked, otherwise its own default side. */
+export function placeBuff(b: BattleState, buff: BuffInstance, side?: 'you' | 'enemy'): BattleState {
+  const slot = buff.layer === 'aura' && side ? (side === 'enemy' ? 'enemyAura' : 'aura')
+    : buff.layer === 'aura' || buff.layer === 'global' ? slotOf(buff) : side ?? slotOf(buff);
+  if (slot === 'aura') return { ...b, aura: { ...buff, onEnemy: undefined } };
+  if (slot === 'enemyAura') return { ...b, enemyAura: { ...buff, onEnemy: true } };
+  if (slot === 'global') return { ...b, global: buff };
+  return { ...b, [slot]: [...b[slot], buff] };
+}
+
 function withSnapshot(s: AppState, battle: BattleState): AppState {
   return { ...s, battle, history: [...s.history.slice(-49), s.battle] };
 }
@@ -337,15 +351,11 @@ function reduce(s: AppState, a: Action): AppState {
       return withSnapshot(s, spendFromDeck(s, nb, s.draft?.spellId && 'spell:' + s.draft.spellId));
     }
     case 'addBuff': {
-      // An aura goes on whichever side was picked; otherwise its own default side.
       const nb = a.fromDeck ? spendFromDeck(s, b, a.buff.defId && 'buff:' + a.buff.defId) : b;
-      const slot = a.buff.layer === 'aura' && a.side ? (a.side === 'enemy' ? 'enemyAura' : 'aura')
-        : a.buff.layer === 'aura' || a.buff.layer === 'global' ? slotOf(a.buff) : a.side ?? slotOf(a.buff);
-      if (slot === 'aura') return withSnapshot(s, { ...nb, aura: { ...a.buff, onEnemy: undefined } });
-      if (slot === 'enemyAura') return withSnapshot(s, { ...nb, enemyAura: { ...a.buff, onEnemy: true } });
-      if (slot === 'global') return withSnapshot(s, { ...nb, global: a.buff });
-      return withSnapshot(s, { ...nb, [slot]: [...nb[slot], a.buff] });
+      return withSnapshot(s, placeBuff(nb, a.buff, a.side));
     }
+    case 'addBuffs': return a.buffs.length ? withSnapshot(s, a.buffs.reduce((acc, x) => placeBuff(acc, x.buff, x.side), b)) : s;
+    case 'addEffects': return a.effects.length ? withSnapshot(s, a.effects.reduce((acc, e) => addManualEffect(acc, e), b)) : s;
     case 'updateBuff': {
       if (b.aura?.uid === a.buff.uid) return { ...s, battle: { ...b, aura: a.buff } };
       if (b.enemyAura?.uid === a.buff.uid) return { ...s, battle: { ...b, enemyAura: a.buff } };

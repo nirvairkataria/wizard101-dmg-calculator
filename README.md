@@ -41,7 +41,10 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   step-by-step breakdown.
 * **Round flow**: **Cast** uses up buffs and starts DoTs/HoTs. **Next round** ticks them through
   the target's wards and counts down auras. HoTs and DoTs on you are listed under your buffs, and those on
-  an enemy in Target, each with a big rounds-left counter. Add teammates' (or the enemy's) by hand there.
+  an enemy in Target, each with a big rounds-left counter. Add teammates' (or the enemy's) by hand there. Spells that put several on at once can be
+  added in one go: the form takes several rows and a copies count, and they all tick each round.
+  **+ Add several** (next to the buff search) adds a list of buffs and debuffs with copies in one step; copies of
+  the same spell from the same source still don't stack in one hit.
   There is also **Undo** and a combat log.
 * **Damage ranges**: give any hit of a custom spell a min–max range (**± range**). The calculator aims at
   the middle, or pick min/avg/max. When you **Cast** a spell with a range, a popup asks what each enemy

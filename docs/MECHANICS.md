@@ -137,8 +137,12 @@ Spellement paths are saved as spell variants ("Path / variant" field → *Save t
 
 To count HoTs that teammates put on you, add them with **+ Add by hand** under **Over time on you**
 (in Buffs & debuffs). DoTs and HoTs on an enemy are added the same way under **Over time on …** in Target.
-Effects added by hand tick for exactly the number you enter. Turn on *Advanced* (Buffs & debuffs) to choose
-which bubble a buff goes on.
+Effects added by hand tick for exactly the number you enter. The form can add several at once (**+ Another**,
+and a **copies** count for identical ones): every DoT and HoT ticks each round, so two copies tick twice.
+**+ Add several** next to the buff search does the same for buffs and debuffs (pick each one, set how many
+copies and their source, then add them all). Copies of the same spell from the same source still don't stack
+in one hit: one is used and the rest wait. Either way the whole batch is one **Undo** step.
+Turn on *Advanced* (Buffs & debuffs) to choose which bubble a buff goes on.
 
 ## Reconciling a cast
 

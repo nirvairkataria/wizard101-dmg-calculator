@@ -601,3 +601,13 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
 .sync-state.error, .sync-state.conflict, .sync-state.signed-out { color: var(--warn); }
 .conflict-box { border: 1px solid var(--warn); border-radius: 8px; padding: 10px; margin: 8px 0; }
 .conflict-side { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+
+/* Adding several at once */
+.mass-add { border: 1px dashed var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.mass-head .hint { margin: 0; }
+.mass-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.mass-list li { align-items: center; }
+.mass-name { font-weight: 600; min-width: 120px; }
+.add-effect-row { margin-bottom: 4px; align-items: center; }
+.add-effect .copies { display: inline-flex; align-items: center; gap: 4px; }
+.nowrap { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }

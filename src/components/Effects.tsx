@@ -44,29 +44,52 @@ function EffectCard({ e, removing }: { e: TrackedEffect; removing: boolean }) {
   );
 }
 
+interface EffectRow { key: number; kind: 'dot' | 'hot'; name: string; school: School; perTick: number; rounds: number; copies: number }
+
+let rowSeq = 0;
+
+/** Add one or several DoTs/HoTs at once (e.g. a spell that puts two DoTs on). They all tick each round. */
 function AddEffectForm({ on, onDone }: { on: 'you' | 'enemy'; onDone: () => void }) {
   const { dispatch } = useStore();
-  const [kind, setKind] = useState<'dot' | 'hot'>(on === 'you' ? 'hot' : 'dot');
-  const [name, setName] = useState('');
-  const [school, setSchool] = useState<School>(on === 'you' ? 'life' : 'fire');
-  const [perTick, setPerTick] = useState(100);
-  const [rounds, setRounds] = useState(3);
+  const blank = (): EffectRow => ({ key: ++rowSeq, kind: on === 'you' ? 'hot' : 'dot', name: '', school: on === 'you' ? 'life' : 'fire', perTick: 100, rounds: 3, copies: 1 });
+  const [rows, setRows] = useState<EffectRow[]>(() => [blank()]);
+  const edit = (key: number, p: Partial<EffectRow>) => setRows((l) => l.map((r) => (r.key === key ? { ...r, ...p } : r)));
+  const total = rows.reduce((n, r) => n + r.copies, 0);
+  const perRound = (kind: 'dot' | 'hot') => rows.filter((r) => r.kind === kind).reduce((n, r) => n + r.perTick * r.copies, 0);
   const add = () => {
-    dispatch({ type: 'addEffect', effect: { kind, on, name: name || (kind === 'hot' ? 'Heal over time' : 'Damage over time'), school, perTick, rounds } });
+    const effects = rows.flatMap((r) => Array.from({ length: r.copies }, () => ({
+      kind: r.kind, on, school: r.school, perTick: r.perTick, rounds: r.rounds,
+      name: r.name.trim() || (r.kind === 'hot' ? 'Heal over time' : 'Damage over time'),
+    })));
+    dispatch({ type: 'addEffects', effects });
     onDone();
   };
   return (
-    <div className="add-effect row gap wrap">
-      <select value={kind} onChange={(e) => setKind(e.target.value as 'dot' | 'hot')}>
-        <option value="hot">Heal over time</option>
-        <option value="dot">Damage over time</option>
-      </select>
-      <input value={name} placeholder={kind === 'hot' ? 'e.g. Teammate Sprite' : 'e.g. Teammate Poison'} onChange={(e) => setName(e.target.value)} style={{ width: 150 }} />
-      <SchoolSelect value={school} onChange={setSchool} />
-      <Num value={perTick} width={70} onChange={setPerTick} title="Amount per round" /> <span className="hint">per round ×</span>
-      <Num value={rounds} min={1} width={44} onChange={setRounds} /> <span className="hint">rounds</span>
-      <button className="small primary" onClick={add}>Add</button>
-      <button className="small ghost" onClick={onDone}>Cancel</button>
+    <div className="add-effect">
+      {rows.map((r) => (
+        <div key={r.key} className="row gap wrap add-effect-row">
+          <select value={r.kind} onChange={(e) => edit(r.key, { kind: e.target.value as 'dot' | 'hot' })} aria-label="Kind">
+            <option value="hot">Heal over time</option>
+            <option value="dot">Damage over time</option>
+          </select>
+          <input value={r.name} placeholder={r.kind === 'hot' ? 'e.g. Teammate Sprite' : 'e.g. Teammate Poison'} onChange={(e) => edit(r.key, { name: e.target.value })} style={{ width: 150 }} aria-label="Name" />
+          <SchoolSelect value={r.school} onChange={(school) => edit(r.key, { school })} />
+          <span className="nowrap"><Num value={r.perTick} width={70} onChange={(perTick) => edit(r.key, { perTick })} title="Amount per round" /> <span className="hint">per round ×</span></span>
+          <span className="nowrap"><Num value={r.rounds} min={1} width={44} onChange={(rounds) => edit(r.key, { rounds })} /> <span className="hint">rounds</span></span>
+          <span className="copies" title="How many of this one (they all tick every round)"><span className="hint">copies</span> <Num value={r.copies} min={1} max={10} width={44} onChange={(v) => edit(r.key, { copies: Math.max(1, Math.min(10, v)) })} /></span>
+          {rows.length > 1 && <button className="mini danger" onClick={() => setRows((l) => l.filter((x) => x.key !== r.key))} title="Take this one off">✕</button>}
+        </div>
+      ))}
+      <div className="row gap wrap">
+        <button className="small ghost" onClick={() => setRows((l) => [...l, { ...(l[l.length - 1] ?? blank()), key: ++rowSeq, name: '', copies: 1 }])}>+ Another</button>
+        <button className="small primary" onClick={add}>Add {total > 1 ? `all ${total}` : ''}</button>
+        <button className="small ghost" onClick={onDone}>Cancel</button>
+        {total > 1 && (
+          <span className="hint">
+            They all tick every round{perRound('dot') ? `: ${fmt(perRound('dot'))} damage` : ''}{perRound('dot') && perRound('hot') ? ' and' : perRound('hot') ? ':' : ''}{perRound('hot') ? ` ${fmt(perRound('hot'))} healing` : ''} per round{on === 'enemy' && perRound('dot') ? ', before its resist' : ''}.
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -87,7 +110,7 @@ export function EffectSection({ on, removing }: { on: 'you' | 'enemy'; removing:
       <h3>
         <Icon name="hot" size={18} /><Icon name="dot" size={18} /> Over time on {who}
         <span className="round-pill" title="The current round. Next round ticks every DoT and HoT.">Round {b.round}</span>
-        {!adding && <button className="mini ghost" onClick={() => setAdding(true)} title={on === 'you' ? "Add a teammate's HoT (counts toward Thundering Jinn) or an enemy's DoT on you" : "Add a teammate's DoT or the enemy's own HoT"}>+ Add by hand</button>}
+        {!adding && <button className="mini ghost" onClick={() => setAdding(true)} title={on === 'you' ? "Add teammates' HoTs (they count toward Thundering Jinn) or an enemy's DoTs on you: one or several at once" : "Add teammates' DoTs or the enemy's own HoTs: one or several at once"}>+ Add by hand</button>}
       </h3>
       {adding && <AddEffectForm on={on} onDone={() => setAdding(false)} />}
       {list.length === 0 ? (
