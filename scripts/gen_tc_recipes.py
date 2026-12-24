@@ -7,6 +7,8 @@ Sources:
     Category:Treasure Card Recipes and Category:Treasure Card Reagents. Item, snack and Treasure Card
     pages list what crafting them takes ("| reagent1 = Ghoul Treasure Card", "| reagentnum1 = 1").
     That wiki mostly covers the older worlds (Wizard City to Dragonspyre).
+  * scripts/tc_recipes_central.json, if there: recipes read from Wizard101 Central wiki exports by
+    scripts/central_recipes.ts (see data-import/README.md).
   * scripts/tc_recipes_extra.json: recipes checked by hand from crafting guides (Ravenwood Academy and
     others), mostly newer spells, weapons and houses. Each entry links its source.
 
@@ -107,7 +109,9 @@ for title, txt in pages.items():
         url = 'https://wizard101.fandom.com/wiki/' + urllib.parse.quote(title.replace(' ', '_'))
         out[(name.lower(), recipe.lower())] = [name, recipe, count, kind, world, url, '']
 
-for e in json.load(open(os.path.join(here, 'tc_recipes_extra.json'))):
+central = os.path.join(here, 'tc_recipes_central.json')  # from scripts/central_recipes.ts, if made
+extra = (json.load(open(central)) if os.path.exists(central) else []) + json.load(open(os.path.join(here, 'tc_recipes_extra.json')))
+for e in extra:
     out[(e['card'].lower(), e['recipe'].lower())] = [
         e['card'], e['recipe'], e['count'] if e.get('count') is not None else '', e['kind'], e.get('world', ''), e['source'], e.get('note', '')]
 

@@ -140,6 +140,14 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     [Ravenwood Academy](https://ravenwoodacademy.com/) crafting guides (`scripts/tc_recipes_extra.json`).
     `scripts/gen_tc_recipes.py --fetch cache.json` rebuilds `src/data/tcRecipes.ts`. Recipes change now and
     then, so check one in game before selling cards for it.
+  * **Import recipes from Central** reads the full recipe list from the
+    [Wizard101 Central wiki](https://wiki.wizard101central.com/). The app can't fetch it itself, but you can:
+    on Central's [Special:Export](https://wiki.wizard101central.com/wiki/Special:Export) page, add the category
+    `Recipes`, untick "Include templates", tick "Save as file", export, and pick the `.xml` file in the app. It
+    finds every recipe that takes a Treasure Card, shows a preview, and saves them with your data (backups and
+    Drive sync included). Importing again merges; **Remove imported recipes** clears them.
+  * To build an export into the app for everyone, put the file in `data-import/` (see its README) and run
+    `scripts/central_recipes.ts`.
 * **Backup & sync** (Settings & backup tab): one backup file with everything (characters, decks, spells,
   enemies, presets, pets and gear), or **Google Drive sync** to use the same data on several PCs. Sync keeps a
   file in the app's own hidden folder in your Drive (it can't see your other files), saves a few seconds after

@@ -8,7 +8,7 @@ import { HAND_SIZE } from '../engine/draws';
 import { SPELLS } from '../data/spells';
 import { BUFF_BY_ID } from '../data/buffs';
 import { addCards, fixHoldings, setCount, type TcDef, type TcHolding } from '../engine/treasureCards';
-import { fixRecipeUses, type TcRecipeUse } from '../engine/tcRecipes';
+import { fixImportedRecipes, fixRecipeUses, mergeRecipes, type TcRecipeUse } from '../engine/tcRecipes';
 import type { BuffInstance, BuffPreset, EnemyStats, Foe, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef, SpellPreset, SpellPresetEffect } from '../engine/types';
 
 /** Editable copy of the selected spell (all numbers can be overridden by the user). */
@@ -63,6 +63,8 @@ export interface AppState {
   customTcs: TcDef[];
   /** Crafting recipes you added that take a Treasure Card. */
   customTcRecipes: TcRecipeUse[];
+  /** Recipes read from a Wizard101 Central wiki export (Treasure Cards tab, Import recipes). */
+  importedTcRecipes: TcRecipeUse[];
   /** Deck loadouts (Deck builder tab). */
   decks: DeckLoadout[];
   /** The loadout shown in the Deck builder. */
@@ -110,6 +112,8 @@ export type Action =
   | { type: 'deleteCustomTc'; key: string }
   | { type: 'addTcRecipe'; use: TcRecipeUse }
   | { type: 'deleteTcRecipe'; id: string }
+  | { type: 'importTcRecipes'; uses: TcRecipeUse[] }
+  | { type: 'clearImportedTcRecipes' }
   /** Several DoTs/HoTs by hand at once (one Undo step). */
   | { type: 'addEffects'; effects: { kind: 'dot' | 'hot'; on: 'you' | 'enemy'; name: string; school: School; perTick: number; rounds: number }[] }
   | { type: 'updateBuff'; buff: BuffInstance }
@@ -157,7 +161,7 @@ export function load(): AppState {
   const me = newCharacter();
   const base: AppState = {
     player: me.stats, characters: [me], activeCharacter: me.id, foes: [first], aoeSkip: [], settings: defaultSettings(), battle: { ...emptyBattle(), focus: first.uid },
-    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], spellPresets: [], tcInventory: {}, customTcs: [], customTcRecipes: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false, deckStats: true,
+    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], spellPresets: [], tcInventory: {}, customTcs: [], customTcRecipes: [], importedTcRecipes: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false, deckStats: true,
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -179,6 +183,7 @@ export function load(): AppState {
         : {},
       customTcs: Array.isArray(saved.customTcs) ? saved.customTcs.filter((c: Partial<TcDef>) => c && typeof c.key === 'string' && typeof c.name === 'string').map((c: TcDef) => ({ ...c, kind: 'custom' as const })) : [],
       customTcRecipes: fixRecipeUses(saved.customTcRecipes),
+      importedTcRecipes: fixImportedRecipes(saved.importedTcRecipes),
       spellPresets: Array.isArray(saved.spellPresets) ? saved.spellPresets.filter((p: Partial<SpellPreset>) => p && typeof p.id === 'string' && Array.isArray(p.buffs)).map((p: SpellPreset) => ({ ...p, effects: Array.isArray(p.effects) ? p.effects : [] })) : [],
       decks: Array.isArray(saved.decks) ? saved.decks.map(fixLoadout) : [],
       player: { ...base.player, ...saved.player, schools: { ...base.player.schools, ...saved.player?.schools } },
@@ -414,6 +419,8 @@ function reduce(s: AppState, a: Action): AppState {
       tcInventory: Object.fromEntries(Object.entries(s.tcInventory).map(([c, l]) => [c, l.filter((h) => h.key !== a.key)])),
     };
     case 'addTcRecipe': return { ...s, customTcRecipes: [...s.customTcRecipes, a.use] };
+    case 'importTcRecipes': return { ...s, importedTcRecipes: mergeRecipes(s.importedTcRecipes, fixImportedRecipes(a.uses)) };
+    case 'clearImportedTcRecipes': return { ...s, importedTcRecipes: [] };
     case 'deleteTcRecipe': return { ...s, customTcRecipes: s.customTcRecipes.filter((u) => u.id !== a.id) };
     case 'deleteSpellPreset': return { ...s, spellPresets: s.spellPresets.filter((x) => x.id !== a.id) };
     case 'addEffects': return a.effects.length ? withSnapshot(s, a.effects.reduce((acc, e) => addManualEffect(acc, e), b)) : s;

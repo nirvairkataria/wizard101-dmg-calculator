@@ -95,3 +95,22 @@ export const fixRecipeUses = (list: unknown): TcRecipeUse[] =>
         ...(typeof u.note === 'string' && u.note ? { note: u.note } : {}),
       }))
     : [];
+
+/** Recipes read from a Central wiki export: keeps their links, no id (they aren't "yours"). */
+export const fixImportedRecipes = (list: unknown): TcRecipeUse[] =>
+  Array.isArray(list)
+    ? list.filter((u): u is TcRecipeUse => !!u && typeof (u as TcRecipeUse).card === 'string' && typeof (u as TcRecipeUse).recipe === 'string')
+      .map((u) => ({
+        card: u.card, recipe: u.recipe, kind: typeof u.kind === 'string' ? u.kind : 'Recipe',
+        ...(Number(u.count) > 0 ? { count: Math.floor(Number(u.count)) } : {}),
+        ...(typeof u.source === 'string' && /^https:\/\//.test(u.source) ? { source: u.source } : {}),
+        ...(typeof u.note === 'string' && u.note ? { note: u.note } : {}),
+      }))
+    : [];
+
+/** Merge recipe lists; a later list replaces an earlier one's entry for the same card and recipe. */
+export function mergeRecipes(...lists: TcRecipeUse[][]): TcRecipeUse[] {
+  const m = new Map<string, TcRecipeUse>();
+  for (const l of lists) for (const u of l) m.set(norm(u.card) + '|' + norm(u.recipe), u);
+  return [...m.values()];
+}

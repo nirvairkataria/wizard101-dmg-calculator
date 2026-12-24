@@ -1,7 +1,8 @@
 import { Fragment, useMemo, useState } from 'react';
 import { TREASURE_CARDS } from '../../data/treasureCards';
 import { TC_RECIPES } from '../../data/tcRecipes';
-import { craftingSummary, keepAdvice, newRecipeUse, parseRecipes, recipeIndex, type TcRecipeUse } from '../../engine/tcRecipes';
+import { craftingSummary, keepAdvice, mergeRecipes, newRecipeUse, parseRecipes, recipeIndex, type TcRecipeUse } from '../../engine/tcRecipes';
+import { parseCentralExport, type CentralImport } from '../../engine/centralImport';
 import { SPELLS } from '../../data/spells';
 import { BUFFS } from '../../data/buffs';
 import {
@@ -131,6 +132,75 @@ function RecipeList({ c, uses, have }: { c: TcDef; uses: TcRecipeUse[]; have: nu
   );
 }
 
+const CENTRAL_EXPORT = 'https://wiki.wizard101central.com/wiki/Special:Export';
+
+/** Read a Special:Export file of Central wiki recipe pages into recipe uses. */
+function ImportRecipes({ catalog, onDone }: { catalog: TcDef[]; onDone: () => void }) {
+  const { state, dispatch } = useStore();
+  const [res, setRes] = useState<(CentralImport & { files: string[] }) | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const names = useMemo(() => new Set(catalog.flatMap((c) => [c.name.toLowerCase(), tcKey(c.name, c.variant).toLowerCase()])), [catalog]);
+  const read = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setBusy(true); setErr('');
+    try {
+      const all: CentralImport & { files: string[] } = { uses: [], pages: 0, recipePages: 0, parsed: 0, files: [] };
+      for (const f of Array.from(files)) {
+        const r = parseCentralExport(await f.text(), (n) => names.has(n.toLowerCase()));
+        all.uses.push(...r.uses); all.pages += r.pages; all.recipePages += r.recipePages; all.parsed += r.parsed; all.files.push(f.name);
+      }
+      setRes(all);
+    } catch (e) { setErr(String(e)); } finally { setBusy(false); }
+  };
+  const cards = res ? new Set(res.uses.map((u) => u.card.toLowerCase())).size : 0;
+  const guesses = res ? res.uses.filter((u) => u.guess).length : 0;
+  return (
+    <div className="tc-paste tc-import">
+      <b>Import crafting recipes from the Wizard101 Central wiki</b>
+      <ol className="hint">
+        <li>Open <a href={CENTRAL_EXPORT} target="_blank" rel="noreferrer">Central’s Special:Export page</a> in your browser.</li>
+        <li>Under <b>Add pages from category</b>, type <code>Recipes</code> and click <b>Add</b>. The box fills with recipe pages.
+          If the box comes out empty or capped, add the smaller categories one at a time instead (for example <code>Housing Recipes</code>, <code>Treasure Card Recipes</code>) and import each file.</li>
+        <li>Untick <b>Include templates</b>, keep <b>Include only the current revision</b>, tick <b>Save as file</b>, and click <b>Export</b>.</li>
+        <li>Pick the downloaded <code>.xml</code> file here. Nothing leaves your computer: the app reads it in your browser.</li>
+      </ol>
+      <input type="file" accept=".xml,text/xml,application/xml" multiple onChange={(e) => read(e.target.files)} />
+      {busy && <p className="hint">Reading…</p>}
+      {err && <p className="hint warn">Couldn’t read that file: {err}</p>}
+      {res && (
+        <div>
+          <p>
+            {res.files.join(', ')}: {res.pages} pages, {res.recipePages} recipe pages, ingredients read on {res.parsed}.{' '}
+            <b>{res.uses.length} recipe uses of {cards} Treasure Cards found.</b>
+            {guesses > 0 && <span className="hint"> {guesses === 1 ? '1 of them was' : `${guesses} of them were`} read from a plain ingredient name that matches a Treasure Card, so a few may be reagents with the same name (marked “guess”).</span>}
+          </p>
+          {res.recipePages > 0 && res.parsed < res.recipePages / 2 && (
+            <p className="hint warn">Most recipe pages couldn’t be read: the wiki may lay them out in a way this doesn’t know yet. Upload the file to the project (see the README) and it can be fixed.</p>
+          )}
+          {res.uses.length > 0 && (
+            <ul className="tc-import-sample">
+              {res.uses.slice(0, 12).map((u, i) => <li key={i}>×{u.count ?? '?'} <b>{u.card}</b> → {u.recipe} <span className="tag">{u.kind}</span>{u.guess && <span className="hint"> (guess)</span>}</li>)}
+              {res.uses.length > 12 && <li className="hint">…and {res.uses.length - 12} more</li>}
+            </ul>
+          )}
+        </div>
+      )}
+      <div className="row gap">
+        <button className="small primary" disabled={!res?.uses.length} onClick={() => { dispatch({ type: 'importTcRecipes', uses: res!.uses.map(({ guess: _g, ...u }) => u) }); onDone(); }}>
+          Save {res?.uses.length ?? 0} recipe uses
+        </button>
+        <button className="small ghost" onClick={onDone}>Cancel</button>
+        {state.importedTcRecipes.length > 0 && (
+          <button className="small ghost danger" onClick={() => { if (confirm(`Remove the ${state.importedTcRecipes.length} imported recipe uses?`)) { dispatch({ type: 'clearImportedTcRecipes' }); onDone(); } }}>
+            Remove imported recipes ({state.importedTcRecipes.length})
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PasteList({ catalog, character, onDone }: { catalog: TcDef[]; character: string; onDone: () => void }) {
   const { dispatch } = useStore();
   const [text, setText] = useState('');
@@ -177,14 +247,20 @@ export default function TreasureCardsPage() {
   const catalog = useMemo(() => buildCatalog(TREASURE_CARDS, SPELLS, BUFFS, state.customTcs), [state.customTcs]);
   const byKey = useMemo(() => new Map(catalog.map((c) => [c.key, c])), [catalog]);
   const [addN, setAddN] = useState(1);
-  const [panel, setPanel] = useState<null | 'custom' | 'paste' | TcDef>(null);
+  const [panel, setPanel] = useState<null | 'custom' | 'paste' | 'import' | TcDef>(null);
   const [q, setQ] = useState('');
   const [schools, setSchools] = useState<TcSchool[]>([]);
   const [sort, setSort] = useState<Sort>('name');
   const [craftOnly, setCraftOnly] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const recipes = useMemo(() => recipeIndex([...BUILT_IN_RECIPES, ...state.customTcRecipes]), [state.customTcRecipes]);
-  const usesOf = (c: TcDef) => recipes.get(c.name.toLowerCase()) ?? [];
+  const allRecipes = useMemo(() => mergeRecipes(BUILT_IN_RECIPES, state.importedTcRecipes, state.customTcRecipes), [state.importedTcRecipes, state.customTcRecipes]);
+  const recipes = useMemo(() => recipeIndex(allRecipes), [allRecipes]);
+  /** A card's recipes: those naming the card, plus those naming this exact version ("Fire Elf (Tier 2b)"). */
+  const usesOf = (c: TcDef) => {
+    const base = recipes.get(c.name.toLowerCase()) ?? [];
+    const exact = c.variant ? recipes.get(tcKey(c.name, c.variant).toLowerCase()) ?? [] : [];
+    return exact.length ? [...exact, ...base] : base;
+  };
   const toggle = (key: string) => setOpen((o) => { const n = new Set(o); if (n.has(key)) n.delete(key); else n.add(key); return n; });
 
   const options: Option<TcDef>[] = useMemo(() => catalog.map((c) => ({
@@ -227,8 +303,8 @@ export default function TreasureCardsPage() {
           switching here switches it everywhere. The list has {catalog.filter((c) => c.kind === 'dropped').length} Treasure Cards and their variants
           (spellement tiers, damage versions, pack versions) from the Wizard101 Central wiki’s drop lists, plus the app’s spell list.
           Add your own for anything missing. The <b>Crafting</b> column shows which crafting recipes take a card and how many,
-          to help decide whether to keep or sell it ({BUILT_IN_RECIPES.length} recipe uses of {new Set(BUILT_IN_RECIPES.map((u) => u.card.toLowerCase())).size} cards
-          known; add any you know that are missing).
+          to help decide whether to keep or sell it ({allRecipes.length} recipe uses of {new Set(allRecipes.map((u) => u.card.toLowerCase())).size} cards
+          known{state.importedTcRecipes.length ? `, ${state.importedTcRecipes.length} of them imported from Central` : ''}). For the full list, use <b>Import recipes from Central</b>.
         </p>
         <div className="row gap wrap tc-add">
           <div className="grow">
@@ -244,9 +320,11 @@ export default function TreasureCardsPage() {
           <span className="nowrap"><span className="hint">adds</span> <Num value={addN} min={1} width={56} onChange={(v) => setAddN(Math.max(1, v))} title="How many each pick adds" /></span>
           <button className="small" onClick={() => setPanel(panel === 'custom' ? null : 'custom')}>+ Your own card</button>
           <button className="small" onClick={() => setPanel(panel === 'paste' ? null : 'paste')}>Paste a list</button>
+          <button className="small" onClick={() => setPanel(panel === 'import' ? null : 'import')}>🛠 Import recipes from Central</button>
         </div>
         {panel === 'custom' && <CustomForm onDone={(tc, n) => { if (tc && n) dispatch({ type: 'tcAdd', character, items: [{ key: tc.key, count: n }] }); setPanel(null); }} />}
         {panel === 'paste' && <PasteList catalog={catalog} character={character} onDone={() => setPanel(null)} />}
+        {panel === 'import' && <ImportRecipes catalog={catalog} onDone={() => setPanel(null)} />}
         {panel && typeof panel === 'object' && <CustomForm start={panel} onDone={() => setPanel(null)} />}
       </section>
 
