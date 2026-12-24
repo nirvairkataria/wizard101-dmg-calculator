@@ -68,7 +68,7 @@ export function craftingSummary(uses: TcRecipeUse[]): CraftingSummary {
 
 /** Plain-English keep/sell note for holding `have` of a card with these recipe uses. */
 export function keepAdvice(uses: TcRecipeUse[], have: number): string {
-  if (!uses.length) return 'No recipe we know of takes this card.';
+  if (!uses.length) return 'No recipe we know of takes this card. Check its Recipe Usage on Central before selling.';
   const s = craftingSummary(uses);
   if (!s.most) return `Used in ${s.recipes} recipe${s.recipes === 1 ? '' : 's'} (amount not known).`;
   if (have < s.most) return `A recipe takes ${s.most}: you have ${have}, ${s.most - have} short.`;

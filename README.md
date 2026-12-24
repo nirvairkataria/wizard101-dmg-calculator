@@ -133,10 +133,12 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     them as your own.
   * **Crafting**: each card shows which crafting recipes take it and how many (e.g. Sunbird: 22 recipes, up to
     6 in one), with a keep/sell note against how many you hold ("A recipe takes 10: you have 3, 7 short").
-    Click it for the list with links to the sources, add recipes you know that are missing, filter to
-    **Used in crafting**, or sort by **Most needed for crafting**. About 290 recipe uses of 80 cards:
-    the [Wizard101 Fandom wiki](https://wizard101.fandom.com/)'s recipes (mostly Wizard City to Dragonspyre
-    gear, snacks and Treasure Card recipes) plus newer spell, weapon and house recipes from the
+    Every card also links to its **Recipe Usage** section on the Wizard101 Central wiki (**Central ↗**),
+    which lists every recipe that takes it. Click the button for the list with links to the sources, add recipes you know that are missing, filter to
+    **Used in crafting**, or sort by **Most needed for crafting**. About 340 recipe uses of 83 cards:
+    every item, housing, spell, snack and Treasure Card page on the
+    [Wizard101 Fandom wiki](https://wizard101.fandom.com/) that lists its ingredients (mostly Wizard City to
+    Dragonspyre) plus newer spell, weapon and house recipes from the
     [Ravenwood Academy](https://ravenwoodacademy.com/) crafting guides (`scripts/tc_recipes_extra.json`).
     `scripts/gen_tc_recipes.py --fetch cache.json` rebuilds `src/data/tcRecipes.ts`. Recipes change now and
     then, so check one in game before selling cards for it.

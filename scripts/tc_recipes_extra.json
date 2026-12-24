@@ -283,5 +283,20 @@
   "kind": "Snack",
   "source": "http://ethan.decoux.net/wordpress/?p=1717",
   "note": "from a 2014 guide"
+ },
+ {
+  "card": "Storm Shield",
+  "recipe": "Tall Small Fry Aquarium",
+  "count": 5,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/weekly-fishing-tournament-mud-dekoi/"
+ },
+ {
+  "card": "Spirit Armor",
+  "recipe": "Tapestry to School of Life",
+  "count": 19,
+  "kind": "Housing",
+  "source": "https://ravenwoodacademy.com/weekly-fishing-tournament-mud-dekoi/",
+  "note": "count as the guide gives it"
  }
 ]

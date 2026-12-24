@@ -92,6 +92,10 @@ function CustomForm({ start, onDone }: { start?: TcDef; onDone: (saved?: TcDef, 
 }
 
 /** The recipes that take a card, what holding `have` of it means, and a form to add your own. */
+/** The card's page on the Wizard101 Central wiki, at its "Recipe Usage" section (the full list of recipes that take it). */
+const centralRecipes = (c: TcDef) =>
+  'https://wiki.wizard101central.com/wiki/TreasureCard:' + encodeURIComponent(tcKey(c.name, c.variant).replace(/ /g, '_')).replace(/%2F/g, '/') + '#Recipe_Usage';
+
 function RecipeList({ c, uses, have }: { c: TcDef; uses: TcRecipeUse[]; have: number }) {
   const { dispatch } = useStore();
   const [recipe, setRecipe] = useState('');
@@ -106,6 +110,9 @@ function RecipeList({ c, uses, have }: { c: TcDef; uses: TcRecipeUse[]; have: nu
     <div className="tc-recipes">
       <p className="tc-advice"><b>{keepAdvice(uses, have)}</b>
         {c.variant && uses.length > 0 && <span className="hint"> Recipes may only take the plain {c.name} card, not this version.</span>}
+        {' '}<a href={centralRecipes(c)} target="_blank" rel="noreferrer">See every recipe that takes it on Central ↗</a>
+        {c.variant && <> · <a href={centralRecipes({ ...c, variant: undefined })} target="_blank" rel="noreferrer">plain {c.name} ↗</a></>}
+        <span className="hint"> (its Recipe Usage list is complete; this one may not be)</span>
       </p>
       {uses.length > 0 && (
         <ul>
@@ -369,10 +376,11 @@ export default function TreasureCardsPage() {
                       <button className="mini" onClick={() => set(h.key, h.count + 1)} title="Add one">+</button>
                     </td>
                     <td className="tc-craft">
-                      <button className={'mini ghost' + (uses.length ? ' has' : '')} onClick={() => toggle(h.key)} title={uses.length ? keepAdvice(uses, h.count) : 'No recipe we know of takes this card: add one'}>
+                      <button className={'mini ghost' + (uses.length ? ' has' : '')} onClick={() => toggle(h.key)} title={uses.length ? keepAdvice(uses, h.count) : 'No recipe we know of takes this card. Check Central before selling it, and add any you find'}>
                         {uses.length ? `🛠 ${uses.length} recipe${uses.length === 1 ? '' : 's'}` : '—'} {isOpen ? '▴' : '▾'}
                       </button>
                       {sum.most > 0 && <div className={'hint small' + (h.count < sum.most ? ' short' : '')}>up to {sum.most} in one</div>}
+                      <a className="hint small tc-central" href={centralRecipes(c)} target="_blank" rel="noreferrer" title="Every recipe that takes this card, on the Wizard101 Central wiki">Central ↗</a>
                     </td>
                     <td><input className="tc-note" value={h.note ?? ''} placeholder="e.g. for Darkmoor" onChange={(e) => set(h.key, h.count, e.target.value)} /></td>
                     <td className="tc-actions">

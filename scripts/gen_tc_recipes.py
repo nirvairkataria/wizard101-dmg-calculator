@@ -4,8 +4,8 @@ Build src/data/tcRecipes.ts: which crafting recipes use each Treasure Card, and 
 
 Sources:
   * The Wizard101 Fandom wiki (https://wizard101.fandom.com): every page in Category:Recipes,
-    Category:Treasure Card Recipes and Category:Treasure Card Reagents. Item, snack and Treasure Card
-    pages list what crafting them takes ("| reagent1 = Ghoul Treasure Card", "| reagentnum1 = 1").
+    Category:Treasure Card Recipes and Category:Treasure Card Reagents, and every item, housing, spell,
+    deck, snack and Treasure Card page (about 5,500). Those pages list what crafting them takes ("| reagent1 = Ghoul Treasure Card", "| reagentnum1 = 1").
     That wiki mostly covers the older worlds (Wizard City to Dragonspyre).
   * scripts/tc_recipes_central.json, if there: recipes read from Wizard101 Central wiki exports by
     scripts/central_recipes.ts (see data-import/README.md).
@@ -21,6 +21,9 @@ import json, os, re, sys, time, urllib.parse, urllib.request
 here = os.path.dirname(os.path.abspath(__file__))
 API = 'https://wizard101.fandom.com/api.php'
 CATS = ['Category:Recipes', 'Category:Treasure Card Recipes', 'Category:Treasure Card Reagents']
+# Every page using one of these infoboxes can list what crafting it takes (reagent1 = ..., reagentnum1 = ...).
+BOXES = ['ItemInfobox', 'HousingInfobox', 'SpellInfobox', 'DeckInfobox', 'ItemCardInfobox', 'TreasureCardInfobox',
+         'SnackInfobox', 'ReagentInfobox', 'AllSpellsInfobox', 'MinionInfobox']
 
 
 def get(params):
@@ -56,6 +59,14 @@ def fetch(path):
         pages.update(members(c, 0))
         todo += members(c, 14)
         time.sleep(0.4)
+    for b in BOXES:
+        cont = {}
+        while True:
+            d = get({'action': 'query', 'list': 'embeddedin', 'eititle': 'Template:' + b, 'eilimit': 500, 'einamespace': 0, **cont})
+            pages.update(m['title'] for m in d['query']['embeddedin'])
+            if 'continue' not in d:
+                break
+            cont = {'eicontinue': d['continue']['eicontinue']}
     titles, res = sorted(pages), {}
     for i in range(0, len(titles), 50):
         d = get({'action': 'query', 'prop': 'revisions', 'rvprop': 'content', 'rvslots': 'main', 'titles': '|'.join(titles[i:i + 50])})
@@ -92,6 +103,12 @@ for title, txt in pages.items():
         kind, recipe = 'Snack', title
     elif body.startswith('{{ItemInfobox'):
         kind, recipe = 'Gear (' + (field(body, 'type') or 'item') + ')', title
+    elif body.startswith('{{HousingInfobox'):
+        kind, recipe = 'Housing', title
+    elif re.match(r'\{\{(SpellInfobox|AllSpellsInfobox|ItemCardInfobox|DeckInfobox|MinionInfobox|ReagentInfobox)', body):
+        b = re.match(r'\{\{(\w+)', body).group(1)
+        kind = {'DeckInfobox': 'Gear (Deck)', 'ReagentInfobox': 'Reagent', 'MinionInfobox': 'Other'}.get(b, 'Spell')
+        recipe = title
     else:
         continue
     world = field(body, 'worldm') or field(body, 'wrldv')
@@ -99,8 +116,8 @@ for title, txt in pages.items():
         raw = re.sub(r'\[\[|\]\]', '', m.group(2)).split('|')[-1].strip()
         if not raw:
             continue
-        is_tc = bool(re.search(r'Treasure Card\)?$', raw))
-        name = re.sub(r' (Treasure Card|\(Treasure Card\))$', '', raw).strip()
+        is_tc = bool(re.search(r'(Treasure Card\)?|\(TC\)| TC)$', raw, re.I))
+        name = re.sub(r' (Treasure Card|\(Treasure Card\)|\(TC\)|TC)$', '', raw, flags=re.I).strip()
         if not is_tc and name.lower() not in known:
             continue
         name = known.get(name.lower(), name)

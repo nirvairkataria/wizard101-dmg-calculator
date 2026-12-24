@@ -652,3 +652,4 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
 .tc-import ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 3px; }
 .tc-import code { background: var(--panel-2); padding: 0 4px; border-radius: 4px; }
 .tc-import-sample { margin: 4px 0; padding-left: 18px; }
+.tc-craft .tc-central { display: inline-block; margin-top: 2px; }
