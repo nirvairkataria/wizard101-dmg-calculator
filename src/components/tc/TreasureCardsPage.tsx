@@ -132,8 +132,6 @@ function RecipeList({ c, uses, have }: { c: TcDef; uses: TcRecipeUse[]; have: nu
   );
 }
 
-const CENTRAL_EXPORT = 'https://wiki.wizard101central.com/wiki/Special:Export';
-
 /** Read a Special:Export file of Central wiki recipe pages into recipe uses. */
 function ImportRecipes({ catalog, onDone }: { catalog: TcDef[]; onDone: () => void }) {
   const { state, dispatch } = useStore();
@@ -158,13 +156,10 @@ function ImportRecipes({ catalog, onDone }: { catalog: TcDef[]; onDone: () => vo
   return (
     <div className="tc-paste tc-import">
       <b>Import crafting recipes from the Wizard101 Central wiki</b>
-      <ol className="hint">
-        <li>Open <a href={CENTRAL_EXPORT} target="_blank" rel="noreferrer">Central’s Special:Export page</a> in your browser.</li>
-        <li>Under <b>Add pages from category</b>, type <code>Recipes</code> and click <b>Add</b>. The box fills with recipe pages.
-          If the box comes out empty or capped, add the smaller categories one at a time instead (for example <code>Housing Recipes</code>, <code>Treasure Card Recipes</code>) and import each file.</li>
-        <li>Untick <b>Include templates</b>, keep <b>Include only the current revision</b>, tick <b>Save as file</b>, and click <b>Export</b>.</li>
-        <li>Pick the downloaded <code>.xml</code> file here. Nothing leaves your computer: the app reads it in your browser.</li>
-      </ol>
+      <p className="hint">
+        Reads a MediaWiki export file (<code>.xml</code>) of Central wiki recipe pages, if you have one. Central’s own export page is
+        blocked by its firewall, so don’t try to make one there. Nothing leaves your computer: the app reads the file in your browser.
+      </p>
       <input type="file" accept=".xml,text/xml,application/xml" multiple onChange={(e) => read(e.target.files)} />
       {busy && <p className="hint">Reading…</p>}
       {err && <p className="hint warn">Couldn’t read that file: {err}</p>}
@@ -304,7 +299,7 @@ export default function TreasureCardsPage() {
           (spellement tiers, damage versions, pack versions) from the Wizard101 Central wiki’s drop lists, plus the app’s spell list.
           Add your own for anything missing. The <b>Crafting</b> column shows which crafting recipes take a card and how many,
           to help decide whether to keep or sell it ({allRecipes.length} recipe uses of {new Set(allRecipes.map((u) => u.card.toLowerCase())).size} cards
-          known{state.importedTcRecipes.length ? `, ${state.importedTcRecipes.length} of them imported from Central` : ''}). For the full list, use <b>Import recipes from Central</b>.
+          known{state.importedTcRecipes.length ? `, ${state.importedTcRecipes.length} of them imported from Central` : ''}).
         </p>
         <div className="row gap wrap tc-add">
           <div className="grow">
@@ -320,7 +315,7 @@ export default function TreasureCardsPage() {
           <span className="nowrap"><span className="hint">adds</span> <Num value={addN} min={1} width={56} onChange={(v) => setAddN(Math.max(1, v))} title="How many each pick adds" /></span>
           <button className="small" onClick={() => setPanel(panel === 'custom' ? null : 'custom')}>+ Your own card</button>
           <button className="small" onClick={() => setPanel(panel === 'paste' ? null : 'paste')}>Paste a list</button>
-          <button className="small" onClick={() => setPanel(panel === 'import' ? null : 'import')}>🛠 Import recipes from Central</button>
+          <button className="small" onClick={() => setPanel(panel === 'import' ? null : 'import')}>🛠 Import a recipe file</button>
         </div>
         {panel === 'custom' && <CustomForm onDone={(tc, n) => { if (tc && n) dispatch({ type: 'tcAdd', character, items: [{ key: tc.key, count: n }] }); setPanel(null); }} />}
         {panel === 'paste' && <PasteList catalog={catalog} character={character} onDone={() => setPanel(null)} />}
