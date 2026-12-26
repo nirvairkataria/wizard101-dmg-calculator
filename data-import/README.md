@@ -1,10 +1,25 @@
-# Central wiki exports
+# Data imports
 
-Put Wizard101 Central wiki `Special:Export` files (`.xml`) here to build their crafting recipes into the
-app for everyone:
+## Wizard404 recipes (every crafting recipe's ingredients)
 
-1. Get a `Special:Export` file of recipe pages. Central's own export page is blocked by its firewall,
-   so don't try it there.
-2. Upload the `.xml` file(s) to this folder (on GitHub: Add file > Upload files).
-3. Run `npx tsx scripts/central_recipes.ts data-import/*.xml`, then
-   `python3 scripts/gen_tc_recipes.py --fetch <cache.json>` (or a cache made earlier).
+[Wizard404](https://wizard404.com) reads Wizard101's game files and has a public API. Its bot check blocks
+requests from cloud servers, so the download runs on your own PC:
+
+1. Open PowerShell in the repo folder (in File Explorer, click the address bar, type `powershell`, press Enter).
+2. Run:
+
+   ```
+   powershell -ExecutionPolicy Bypass -File .\scripts\w404\Get-W404Recipes.ps1
+   ```
+
+   It takes about 4 and a half hours (50 requests a minute, under Wizard404's limit), so leave it running,
+   e.g. overnight. You can stop it any time and run it again: it carries on where it stopped.
+3. It writes `data-import/w404_recipes.jsonl` (a few MB). Commit and push it, or upload it here on GitHub
+   (Add file > Upload files).
+4. `python3 scripts/gen_tc_recipes.py <fandom cache.json>` builds it into `src/data/tcRecipes.ts`.
+
+## Central wiki exports
+
+`scripts/central_recipes.ts` reads MediaWiki `Special:Export` files of Wizard101 Central recipe pages put
+here. Central's own export page is blocked by its firewall, so this is only for an export you got some
+other way.

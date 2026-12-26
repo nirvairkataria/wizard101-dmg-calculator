@@ -142,6 +142,9 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     [Ravenwood Academy](https://ravenwoodacademy.com/) crafting guides (`scripts/tc_recipes_extra.json`).
     `scripts/gen_tc_recipes.py --fetch cache.json` rebuilds `src/data/tcRecipes.ts`. Recipes change now and
     then, so check one in game before selling cards for it.
+  * **Wizard404**: `scripts/w404/Get-W404Recipes.ps1` downloads every recipe's ingredients (about 13,400
+    recipes) from [Wizard404](https://wizard404.com)'s public API on your own PC, and `gen_tc_recipes.py`
+    builds the Treasure Card ones into the app; see `data-import/README.md`.
   * **Import a recipe file** reads a MediaWiki export (`.xml`) of
     [Wizard101 Central wiki](https://wiki.wizard101central.com/) recipe pages and finds every recipe that takes a
     Treasure Card. Central's Special:Export page is blocked by the site's firewall, so this is only for an export
