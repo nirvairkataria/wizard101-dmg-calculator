@@ -8,14 +8,20 @@ const idx = recipeIndex(uses);
 
 describe('Treasure Card crafting recipes', () => {
   it('knows which recipes take a card and how many', () => {
-    expect(uses.length).toBeGreaterThan(250);
+    // Wizard404's game data: every recipe in the game
+    expect(uses.length).toBeGreaterThan(3000);
+    expect(new Set(uses.map((u) => u.card.toLowerCase())).size).toBeGreaterThan(300);
     const sunbird = idx.get('sunbird')!;
     expect(sunbird.find((u) => u.recipe === 'Phoenix')).toMatchObject({ count: 1, kind: 'Treasure Card' });
     expect(sunbird.find((u) => u.recipe === 'Embermuse Robe')).toMatchObject({ count: 6, kind: 'Gear (Robe)' });
-    expect(idx.get('brimstone revenant')![0]).toMatchObject({ recipe: 'Brimstone Revenant', count: 10, kind: 'Spell' });
-    expect(idx.get('frost giant')!.some((u) => /Frostome/.test(u.recipe))).toBe(true);
+    expect(sunbird.find((u) => u.recipe === 'Embermuse Robe')!.source).toMatch(/^https:\/\/wizard404\.com\/recipes\/\d+$/);
+    expect(idx.get('brimstone revenant')!.find((u) => u.recipe === 'Brimstone Revenant')).toMatchObject({ count: 10, kind: 'Spell' });
+    expect(idx.get('frost giant')!.find((u) => u.recipe === "Tarrak's Frostome")).toMatchObject({ count: 10, kind: 'Gear (Wand)' });
+    expect(idx.get('vampire')!.find((u) => u.recipe === 'Versatile Hat of the Haze')!.count).toBe(5);
+    // no internal recipe codes
+    expect(uses.some((u) => /-Craft-/.test(u.recipe))).toBe(false);
     // biggest first
-    expect(idx.get('sunbird')![0].count).toBe(6);
+    expect(idx.get('sunbird')![0]).toMatchObject({ recipe: 'Ring of Desert Blazes', count: 20 });
     expect(idx.get('made up card')).toBeUndefined();
     // every row has a source
     expect(uses.every((u) => u.source?.startsWith('http'))).toBe(true);

@@ -30,7 +30,8 @@ describe('Treasure Card list', () => {
     expect(find('Epic')).toMatchObject({ school: 'sun', pips: 0, kind: 'dropped' });
     expect(find('Mutate Storm Cat')).toMatchObject({ school: 'sun', pips: 3 });
     expect(find('Sap Health').text).toContain('Sacrifice Minion');
-    expect(dropped.filter((c) => c.school === 'other').length).toBeLessThan(25);
+    // Monstrology summons and a few cards only Wizard404's recipes name have no school
+    expect(dropped.filter((c) => c.school === 'other').length).toBeLessThan(40);
     expect(variantLabel('Tier 2b')).toBe('Tier 2b (spellement upgrade)');
     expect(variantLabel('345-405')).toBe('345-405 damage version');
     expect(variantLabel("Wyvern's Hoard Pack")).toBe("from the Wyvern's Hoard Pack");

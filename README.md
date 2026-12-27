@@ -135,15 +135,17 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     6 in one), with a keep/sell note against how many you hold ("A recipe takes 10: you have 3, 7 short").
     Every card also links to its **Recipe Usage** section on the Wizard101 Central wiki (**Central ↗**),
     which lists every recipe that takes it. Click the button for the list with links to the sources, add recipes you know that are missing, filter to
-    **Used in crafting**, or sort by **Most needed for crafting**. About 340 recipe uses of 83 cards:
-    every item, housing, spell, snack and Treasure Card page on the
-    [Wizard101 Fandom wiki](https://wizard101.fandom.com/) that lists its ingredients (mostly Wizard City to
-    Dragonspyre) plus newer spell, weapon and house recipes from the
-    [Ravenwood Academy](https://ravenwoodacademy.com/) crafting guides (`scripts/tc_recipes_extra.json`).
-    `scripts/gen_tc_recipes.py --fetch cache.json` rebuilds `src/data/tcRecipes.ts`. Recipes change now and
-    then, so check one in game before selling cards for it.
-  * **Wizard404**: `scripts/w404/Get-W404Recipes.ps1` downloads every recipe's ingredients (about 13,400
-    recipes) from [Wizard404](https://wizard404.com)'s public API on your own PC, and `gen_tc_recipes.py`
+    **Used in crafting**, or sort by **Most needed for crafting**. About 3,300 recipe uses of 323 cards:
+    every one of the game's 13,388 recipes, read from its files by [Wizard404](https://wizard404.com) and
+    downloaded through its public API (`data-import/w404_recipes.jsonl`; see `data-import/README.md`).
+    Several versions of a recipe that take the same card the same number of times show as one line
+    ("2 versions"). `python3 scripts/gen_tc_recipes.py` rebuilds `src/data/tcRecipes.ts`; hand-checked guide
+    recipes in `scripts/tc_recipes_extra.json` are kept only where Wizard404 has no such recipe, and without
+    the Wizard404 file it falls back to the Fandom wiki. A game update can change a recipe, so check one in
+    game before selling cards for it.
+  * **Refreshing the Wizard404 recipes** after a game update: `scripts/w404/browser-download.js` (in a
+    wizard404.com tab) or `scripts/w404/Get-W404Recipes.ps1` (needs a Wizard404 API key) downloads every
+    recipe's ingredients from [Wizard404](https://wizard404.com)'s public API on your own PC, and `gen_tc_recipes.py`
     builds the Treasure Card ones into the app; see `data-import/README.md`.
   * **Import a recipe file** reads a MediaWiki export (`.xml`) of
     [Wizard101 Central wiki](https://wiki.wizard101central.com/) recipe pages and finds every recipe that takes a

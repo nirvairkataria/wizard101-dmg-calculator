@@ -16,8 +16,9 @@ Sources:
     others), mostly newer spells, weapons and houses. Each entry links its source.
 
 Usage:
-  python3 scripts/gen_tc_recipes.py --fetch cache.json   download the Fandom pages into cache.json, then build
-  python3 scripts/gen_tc_recipes.py cache.json           build from a cache made earlier
+  python3 scripts/gen_tc_recipes.py                      build from data-import/w404_recipes.jsonl (Fandom isn't used then)
+  python3 scripts/gen_tc_recipes.py --fetch cache.json   without that file: download the Fandom pages, then build
+  python3 scripts/gen_tc_recipes.py cache.json           without that file: build from a Fandom cache made earlier
 """
 import json, os, re, sys, time, urllib.parse, urllib.request
 
@@ -85,7 +86,6 @@ args = sys.argv[1:]
 if args[:1] == ['--fetch']:
     fetch(args[1])
     args = args[1:]
-pages = json.load(open(args[0]))
 
 # Card names the tracker knows (a bare reagent name only counts if it is one of these).
 src = open(os.path.join(here, '..', 'src', 'data', 'treasureCards.ts')).read()
@@ -94,50 +94,12 @@ known = {r.split('|')[0].lower(): r.split('|')[0] for r in rows_js.split('\n') i
 
 clean = lambda v: re.sub(r'[|\n]+', ' ', str(v)).strip()
 field = lambda txt, k: (re.search(r'^\|\s*' + k + r'\s*=[ \t]*(.*)$', txt, re.M) or [None, ''])[1].strip()
+# Recipe names compared loosely: guides write "Ignus' Legendary Torchstaff", the game "Ignus' Torchstaff".
+loose = lambda v: re.sub(r'\s+', ' ', re.sub(r'[^a-z0-9 ]', '', re.sub(r'\(.*?\)|\blegendary\b', '', v.lower()))).strip()
 out = {}
-
-for title, txt in pages.items():
-    body = txt.lstrip()
-    if body.startswith('{{Stub}}'):
-        body = body[len('{{Stub}}'):].lstrip()
-    if body.startswith('{{TreasureCardInfobox'):
-        kind, recipe = 'Treasure Card', re.sub(r' (Treasure Card|\(Treasure Card\))$', '', title)
-    elif body.startswith('{{SnackInfobox'):
-        kind, recipe = 'Snack', title
-    elif body.startswith('{{ItemInfobox'):
-        kind, recipe = 'Gear (' + (field(body, 'type') or 'item') + ')', title
-    elif body.startswith('{{HousingInfobox'):
-        kind, recipe = 'Housing', title
-    elif re.match(r'\{\{(SpellInfobox|AllSpellsInfobox|ItemCardInfobox|DeckInfobox|MinionInfobox|ReagentInfobox)', body):
-        b = re.match(r'\{\{(\w+)', body).group(1)
-        kind = {'DeckInfobox': 'Gear (Deck)', 'ReagentInfobox': 'Reagent', 'MinionInfobox': 'Other'}.get(b, 'Spell')
-        recipe = title
-    else:
-        continue
-    world = field(body, 'worldm') or field(body, 'wrldv')
-    for m in re.finditer(r'^\|\s*reagent(\d+)\s*=[ \t]*(.*)$', body, re.M):
-        raw = re.sub(r'\[\[|\]\]', '', m.group(2)).split('|')[-1].strip()
-        if not raw:
-            continue
-        is_tc = bool(re.search(r'(Treasure Card\)?|\(TC\)| TC)$', raw, re.I))
-        name = re.sub(r' (Treasure Card|\(Treasure Card\)|\(TC\)|TC)$', '', raw, flags=re.I).strip()
-        if not is_tc and name.lower() not in known:
-            continue
-        name = known.get(name.lower(), name)
-        n = field(body, 'reagentnum' + m.group(1))
-        count = int(n) if n.isdigit() else ''
-        url = 'https://wizard101.fandom.com/wiki/' + urllib.parse.quote(title.replace(' ', '_'))
-        out[(name.lower(), recipe.lower())] = [name, recipe, count, kind, world, url, '']
-
-central = os.path.join(here, 'tc_recipes_central.json')  # from scripts/central_recipes.ts, if made
-extra = (json.load(open(central)) if os.path.exists(central) else []) + json.load(open(os.path.join(here, 'tc_recipes_extra.json')))
-for e in extra:
-    out[(e['card'].lower(), e['recipe'].lower())] = [
-        e['card'], e['recipe'], e['count'] if e.get('count') is not None else '', e['kind'], e.get('world', ''), e['source'], e.get('note', '')]
 
 # Wizard404: one JSON line per recipe, {id, name, makes?, makes_type?, makes_sub?, makes_obj?, stations, ing: [{n, q, t, o}]}
 W404 = os.path.join(here, '..', 'data-import', 'w404_recipes.jsonl')
-W404_URL = 'https://wizard404.com/recipes/{}'
 
 
 def unmangle(v):
@@ -157,20 +119,28 @@ def as_list(v):
     return v if isinstance(v, list) else ([v] if isinstance(v, dict) else [])
 
 
+GEAR = {'shoes': 'Boots', 'weapon': 'Wand', 'robe': 'Robe', 'hat': 'Hat', 'ring': 'Ring', 'athame': 'Athame',
+        'amulet': 'Amulet', 'deck': 'Deck', 'jewel': 'Jewel', 'mount': 'Mount', 'pet': 'Pet'}
+
+
+GEAR_CODE = {'robe': 'robe', 'hat': 'hat', 'boots': 'shoes', 'shoes': 'shoes', 'wand': 'weapon', 'ring': 'ring',
+             'amulet': 'amulet', 'athame': 'athame', 'deck': 'deck'}
+
+
 def w404_kind(r):
     t, sub, obj = (r.get('makes_type') or '').lower(), (r.get('makes_sub') or '').lower(), r.get('makes_obj') or ''
-    st = ' '.join(as_list(r.get('stations')) if isinstance(r.get('stations'), list) else [str(r.get('stations') or '')]).lower()
-    if sub == 'jewel' or 'jewel' in st:
+    st = ' '.join(str(x) for x in as_list(r.get('stations'))).lower()
+    if sub == 'jewel' or 'jewel' in st or re.search(r'\bjewel\b', (r.get('name') or ''), re.I):
         return 'Jewel'
     if t == 'spell':
-        return 'Treasure Card' if obj.endswith(' TC') or 'card' in st else 'Spell'
+        return 'Treasure Card' if re.search(r'TC\b', obj) else 'Spell'
     if t == 'gear':
-        return 'Gear (' + (sub.capitalize() or 'item') + ')'
-    if t in ('housing', 'furniture', 'castle') or 'housing' in st:
+        return 'Gear (' + GEAR.get(sub, sub.capitalize() or 'item') + ')'
+    if t == 'housing' or 'housing' in st:
         return 'Housing'
-    if t in ('snack', 'petsnack') or 'snack' in st:
+    if 'snack' in t or 'snack' in st:
         return 'Snack'
-    if t == 'reagent' or 'reagent' in st or 'transmut' in st:
+    if t == 'reagent' or 'spellement' in (r.get('name') or '').lower():
         return 'Reagent'
     if 'card' in st:
         return 'Treasure Card'
@@ -179,8 +149,12 @@ def w404_kind(r):
     return 'Other'
 
 
-if os.path.exists(W404):
+have_w404 = os.path.exists(W404)
+w404_pairs = set()
+w404_recipes = set()  # every recipe Wizard404 has, loosely named
+if have_w404:
     n_rec = n_use = 0
+    groups = {}
     for line in open(W404, encoding='utf-8-sig'):
         line = line.strip()
         if not line:
@@ -189,22 +163,89 @@ if os.path.exists(W404):
         if r.get('missing'):
             continue
         n_rec += 1
-        made = unmangle(r.get('makes') or r.get('name') or '').strip()
-        made = re.sub(r'\s+Recipe$', '', made)
+        makes = unmangle(r.get('makes') or '').strip()
+        if re.fullmatch(r'[\w\'-]*-[\w\'-]*\d[\w\'-]*', makes):  # an internal code ("Robe-Craft-T10-KR-022"): use the recipe's name
+            if makes.split('-')[0].lower() in GEAR_CODE:
+                r['makes_type'], r['makes_sub'] = 'gear', GEAR_CODE[makes.split('-')[0].lower()]
+            makes = ''
+        made = re.sub(r'\s+Recipe$', '', makes or unmangle(r.get('name') or '').strip())
+        w404_recipes.add(loose(made))
         for g in as_list(r.get('ing')):
             name, typ, obj = unmangle(g.get('n') or '').strip(), (g.get('t') or '').lower(), g.get('o') or ''
             if not name or not (typ == 'spell' or obj.endswith(' TC')):
                 continue
             card = known.get(name.lower(), name)
-            q = g.get('q')
-            out[(card.lower(), made.lower())] = [card, made, q if isinstance(q, int) and q > 0 else '', w404_kind(r), '', W404_URL.format(r['id']), '']
+            q = g.get('q') if isinstance(g.get('q'), int) and g.get('q') > 0 else ''
             n_use += 1
-    print(f'Wizard404: {n_rec} recipes, {n_use} Treasure Card uses')
+            w404_pairs.add((card.lower(), loose(made)))
+            # Several versions of a recipe (card tiers, the same item for different levels) that take the
+            # same card the same number of times show as one line.
+            k = (card.lower(), made.lower(), q)
+            if k in groups:
+                groups[k][1] += 1
+            else:
+                groups[k] = [[card, made, q, w404_kind(r), '', 'w404:' + r['id'], ''], 1]
+    for k, (row, n) in groups.items():
+        if n > 1:
+            row[6] = f'{n} versions'
+        out[k] = row
+    print(f'Wizard404: {n_rec} recipes, {n_use} Treasure Card uses, {len(groups)} lines')
+else:
+    # Without the Wizard404 file, fall back to the Fandom wiki pages.
+    pages = json.load(open(args[0]))
+    for title, txt in pages.items():
+        body = txt.lstrip()
+        if body.startswith('{{Stub}}'):
+            body = body[len('{{Stub}}'):].lstrip()
+        if body.startswith('{{TreasureCardInfobox'):
+            kind, recipe = 'Treasure Card', re.sub(r' (Treasure Card|\(Treasure Card\))$', '', title)
+        elif body.startswith('{{SnackInfobox'):
+            kind, recipe = 'Snack', title
+        elif body.startswith('{{ItemInfobox'):
+            kind, recipe = 'Gear (' + (field(body, 'type') or 'item') + ')', title
+        elif body.startswith('{{HousingInfobox'):
+            kind, recipe = 'Housing', title
+        elif re.match(r'\{\{(SpellInfobox|AllSpellsInfobox|ItemCardInfobox|DeckInfobox|MinionInfobox|ReagentInfobox)', body):
+            b = re.match(r'\{\{(\w+)', body).group(1)
+            kind = {'DeckInfobox': 'Gear (Deck)', 'ReagentInfobox': 'Reagent', 'MinionInfobox': 'Other'}.get(b, 'Spell')
+            recipe = title
+        else:
+            continue
+        world = field(body, 'worldm') or field(body, 'wrldv')
+        for m in re.finditer(r'^\|\s*reagent(\d+)\s*=[ \t]*(.*)$', body, re.M):
+            raw = re.sub(r'\[\[|\]\]', '', m.group(2)).split('|')[-1].strip()
+            if not raw:
+                continue
+            is_tc = bool(re.search(r'(Treasure Card\)?|\(TC\)| TC)$', raw, re.I))
+            name = re.sub(r' (Treasure Card|\(Treasure Card\)|\(TC\)|TC)$', '', raw, flags=re.I).strip()
+            if not is_tc and name.lower() not in known:
+                continue
+            name = known.get(name.lower(), name)
+            n = field(body, 'reagentnum' + m.group(1))
+            count = int(n) if n.isdigit() else ''
+            url = 'https://wizard101.fandom.com/wiki/' + urllib.parse.quote(title.replace(' ', '_'))
+            out[(name.lower(), recipe.lower(), count)] = [name, recipe, count, kind, world, url, '']
+
+# Hand-checked recipes from guides. With Wizard404's game data, only those it has no match for are kept.
+central = os.path.join(here, 'tc_recipes_central.json')  # from scripts/central_recipes.ts, if made
+extra = (json.load(open(central)) if os.path.exists(central) else []) + json.load(open(os.path.join(here, 'tc_recipes_extra.json')))
+kept = 0
+for e in extra:
+    # Wizard404's game data decides for every recipe it has (a guide's card or count may be out of date).
+    if have_w404 and loose(e['recipe']) in w404_recipes:
+        continue
+    note = e.get('note', '')
+    if have_w404:
+        note = (note + '; ' if note else '') + "from a guide, not in Wizard404's game data"
+    count = e['count'] if e.get('count') is not None else ''
+    out[(e['card'].lower(), e['recipe'].lower(), count)] = [e['card'], e['recipe'], count, e['kind'], e.get('world', ''), e['source'], note]
+    kept += 1
+print(f'guides: {kept} of {len(extra)} kept')
 
 rows = sorted(('|'.join(clean(x) for x in r) for r in out.values()), key=str.lower)
 dest = os.path.join(here, '..', 'src', 'data', 'tcRecipes.ts')
 with open(dest, 'w') as fh:
-    fh.write('// Generated by scripts/gen_tc_recipes.py from Wizard404, the Wizard101 Fandom wiki and scripts/tc_recipes_extra.json.\n')
-    fh.write('// Do not edit by hand. Each row: card|recipe|how many it takes (blank = not known)|kind|world|source|note\n')
+    fh.write('// Generated by scripts/gen_tc_recipes.py from Wizard404 (data-import/w404_recipes.jsonl) and scripts/tc_recipes_extra.json.\n')
+    fh.write('// Do not edit by hand. Each row: card|recipe|how many it takes (blank = not known)|kind|world|source (w404:<recipe id> = Wizard404)|note\n')
     fh.write('export const TC_RECIPES = ' + json.dumps('\n'.join(rows)) + ';\n')
 print(f'{len(rows)} recipe uses of {len({r.split("|")[0].lower() for r in rows})} cards -> {dest}')

@@ -224,7 +224,7 @@
   "from": "crafting guides"
  },
  {
-  "name": "Ice Spear",
+  "name": "Icespear",
   "school": "ice",
   "text": "Used in jewel recipes",
   "from": "Ravenwood Academy jewel guide"
@@ -235,28 +235,245 @@
   "from": "Celestial Observatory recipe"
  },
  {
-  "name": "Wintermoon",
+  "name": "Foulgaze",
+  "school": "other",
+  "text": "Monstrology card",
+  "from": "Ravenwood Academy Monstrology guide"
+ },
+ {
+  "name": "Lady Blackhope",
+  "school": "other",
+  "text": "Monstrology card",
+  "from": "Ravenwood Academy Monstrology guide"
+ },
+ {
+  "name": "Lord Nightshade",
+  "school": "other",
+  "text": "Monstrology card",
+  "from": "Ravenwood Academy Monstrology guide"
+ },
+ {
+  "name": "Brown Spider",
+  "school": "other",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Calm",
+  "school": "life",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Corrupted Earth Spirit",
+  "school": "other",
+  "from": "Wizard404 recipes",
+  "text": "Monstrology card"
+ },
+ {
+  "name": "Crying Sky Revenant",
+  "school": "other",
+  "from": "Wizard404 recipes",
+  "text": "Monstrology card"
+ },
+ {
+  "name": "Distract",
   "school": "ice",
-  "pips": 5,
-  "text": "495 Ice damage and stuns for 1 round",
-  "from": "Ravenwood Academy crafting guide"
+  "from": "Wizard404 recipes"
  },
  {
-  "name": "Summon Foulgaze",
-  "school": "other",
-  "text": "Monstrology card",
-  "from": "Ravenwood Academy Monstrology guide"
+  "name": "Entangle",
+  "school": "life",
+  "from": "Wizard404 recipes"
  },
  {
-  "name": "Summon Lady Blackhope",
+  "name": "Eye Robot",
   "school": "other",
-  "text": "Monstrology card",
-  "from": "Ravenwood Academy Monstrology guide"
+  "from": "Wizard404 recipes",
+  "text": "Monstrology card"
  },
  {
-  "name": "Summon Lord Nightshade",
+  "name": "Firezilla",
+  "school": "fire",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Frost Dragon",
+  "school": "ice",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Golem: Taunt",
   "school": "other",
-  "text": "Monstrology card",
-  "from": "Ravenwood Academy Monstrology guide"
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Gulag Guard",
+  "school": "other",
+  "from": "Wizard404 recipes",
+  "text": "Monstrology card"
+ },
+ {
+  "name": "Hasty Harvest 1",
+  "school": "gardening",
+  "from": "Wizard404 recipes",
+  "text": "Gardening spell"
+ },
+ {
+  "name": "Hasty Harvest 2",
+  "school": "gardening",
+  "from": "Wizard404 recipes",
+  "text": "Gardening spell"
+ },
+ {
+  "name": "Hasty Harvest 3",
+  "school": "gardening",
+  "from": "Wizard404 recipes",
+  "text": "Gardening spell"
+ },
+ {
+  "name": "Heal and Mana I",
+  "school": "cantrip",
+  "from": "Wizard404 recipes",
+  "text": "Cantrip"
+ },
+ {
+  "name": "Heal and Mana II",
+  "school": "cantrip",
+  "from": "Wizard404 recipes",
+  "text": "Cantrip"
+ },
+ {
+  "name": "Heal and Mana III",
+  "school": "cantrip",
+  "from": "Wizard404 recipes",
+  "text": "Cantrip"
+ },
+ {
+  "name": "Healing I",
+  "school": "cantrip",
+  "from": "Wizard404 recipes",
+  "text": "Cantrip"
+ },
+ {
+  "name": "Healing II",
+  "school": "cantrip",
+  "from": "Wizard404 recipes",
+  "text": "Cantrip"
+ },
+ {
+  "name": "Healing III",
+  "school": "cantrip",
+  "from": "Wizard404 recipes",
+  "text": "Cantrip"
+ },
+ {
+  "name": "Mana I",
+  "school": "cantrip",
+  "from": "Wizard404 recipes",
+  "text": "Cantrip"
+ },
+ {
+  "name": "Mana II",
+  "school": "cantrip",
+  "from": "Wizard404 recipes",
+  "text": "Cantrip"
+ },
+ {
+  "name": "Mana III",
+  "school": "cantrip",
+  "from": "Wizard404 recipes",
+  "text": "Cantrip"
+ },
+ {
+  "name": "Ice Bats",
+  "school": "ice",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Leafstorm",
+  "school": "other",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Mega Calm",
+  "school": "life",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Mega Distract",
+  "school": "ice",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Mega Pacify",
+  "school": "death",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Mega Tranquilize",
+  "school": "fire",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Plague Ninja Pig",
+  "school": "other",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Polymorph Bandit",
+  "school": "moon",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Purloin Health",
+  "school": "balance",
+  "from": "Wizard404 recipes",
+  "text": "Was called Sap Health"
+ },
+ {
+  "name": "Purloin Power",
+  "school": "storm",
+  "from": "Wizard404 recipes",
+  "text": "Was called Sap Power"
+ },
+ {
+  "name": "Red Ghost",
+  "school": "other",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Soothe",
+  "school": "storm",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Subdue",
+  "school": "myth",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Tranquilize",
+  "school": "fire",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Troll Minion",
+  "school": "myth",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Unbalance",
+  "school": "other",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Vaporize",
+  "school": "myth",
+  "from": "Wizard404 recipes"
+ },
+ {
+  "name": "Zarathax",
+  "school": "other",
+  "from": "Wizard404 recipes",
+  "text": "Monstrology card"
  }
 ]

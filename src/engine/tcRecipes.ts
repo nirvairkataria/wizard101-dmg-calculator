@@ -17,6 +17,10 @@ export interface TcRecipeUse {
 }
 
 /** Rows "card|recipe|count|kind|world|source|note" (src/data/tcRecipes.ts) to recipe uses. */
+/** A Wizard404 recipe's page. The data stores Wizard404 sources as "w404:<recipe id>". */
+export const W404_RECIPE_URL = (id: string) => `https://wizard404.com/recipes/${id}`;
+const expandSource = (s: string) => (s.startsWith('w404:') ? W404_RECIPE_URL(s.slice(5)) : s);
+
 export function parseRecipes(rows: string): TcRecipeUse[] {
   const out: TcRecipeUse[] = [];
   for (const line of rows.split('\n')) {
@@ -26,7 +30,7 @@ export function parseRecipes(rows: string): TcRecipeUse[] {
       card, recipe, kind: kind || 'Other',
       ...(count ? { count: Number(count) } : {}),
       ...(world ? { world } : {}),
-      ...(source ? { source } : {}),
+      ...(source ? { source: expandSource(source) } : {}),
       ...(note ? { note } : {}),
     });
   }

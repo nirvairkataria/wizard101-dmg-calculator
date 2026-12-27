@@ -101,6 +101,9 @@ function RecipeList({ c, uses, have }: { c: TcDef; uses: TcRecipeUse[]; have: nu
   const [recipe, setRecipe] = useState('');
   const [count, setCount] = useState(1);
   const [kind, setKind] = useState('Gear');
+  const [all, setAll] = useState(false);
+  const SHOW = 25;
+  const shown = all ? uses : uses.slice(0, SHOW);
   const add = () => {
     if (!recipe.trim()) return;
     dispatch({ type: 'addTcRecipe', use: newRecipeUse(c.name, recipe, count, kind) });
@@ -112,11 +115,11 @@ function RecipeList({ c, uses, have }: { c: TcDef; uses: TcRecipeUse[]; have: nu
         {c.variant && uses.length > 0 && <span className="hint"> Recipes may only take the plain {c.name} card, not this version.</span>}
         {' '}<a href={centralRecipes(c)} target="_blank" rel="noreferrer">See every recipe that takes it on Central ↗</a>
         {c.variant && <> · <a href={centralRecipes({ ...c, variant: undefined })} target="_blank" rel="noreferrer">plain {c.name} ↗</a></>}
-        <span className="hint"> (its Recipe Usage list is complete; this one may not be)</span>
+        <span className="hint"> (to double-check)</span>
       </p>
       {uses.length > 0 && (
         <ul>
-          {uses.map((u, i) => (
+          {shown.map((u, i) => (
             <li key={u.id ?? i}>
               <span className="tc-need">{u.count !== undefined ? `×${u.count}` : '×?'}</span>{' '}
               <b>{u.recipe}</b> <span className="tag">{u.kind}</span>
@@ -126,6 +129,9 @@ function RecipeList({ c, uses, have }: { c: TcDef; uses: TcRecipeUse[]; have: nu
               {u.id && <> <span className="tag">yours</span> <button className="mini ghost danger" onClick={() => dispatch({ type: 'deleteTcRecipe', id: u.id! })} title="Delete this recipe">✕</button></>}
             </li>
           ))}
+          {uses.length > SHOW && (
+            <li><button className="mini ghost" onClick={() => setAll(!all)}>{all ? `Show the ${SHOW} biggest` : `Show all ${uses.length} recipes`}</button></li>
+          )}
         </ul>
       )}
       <div className="row gap wrap tc-recipe-add">
@@ -306,7 +312,7 @@ export default function TreasureCardsPage() {
           (spellement tiers, damage versions, pack versions) from the Wizard101 Central wiki’s drop lists, plus the app’s spell list.
           Add your own for anything missing. The <b>Crafting</b> column shows which crafting recipes take a card and how many,
           to help decide whether to keep or sell it ({allRecipes.length} recipe uses of {new Set(allRecipes.map((u) => u.card.toLowerCase())).size} cards
-          known{state.importedTcRecipes.length ? `, ${state.importedTcRecipes.length} of them imported from Central` : ''}).
+          known{state.importedTcRecipes.length ? `, ${state.importedTcRecipes.length} of them imported` : ''}), from every recipe in the game’s files as read by Wizard404.
         </p>
         <div className="row gap wrap tc-add">
           <div className="grow">
@@ -402,8 +408,9 @@ export default function TreasureCardsPage() {
         The Treasure Card list comes from the drop lists on the <a href="https://wiki.wizard101central.com/" target="_blank" rel="noreferrer">Wizard101 Central wiki</a>,
         as cached by <a href="https://github.com/Cochonnes/wizard101-companion" target="_blank" rel="noreferrer">wizard101-companion</a>, with schools and older cards
         from the <a href="https://wizard101.fandom.com/" target="_blank" rel="noreferrer">Wizard101 Fandom wiki</a>. Some cards sold only by vendors or in packs may be missing: add them as your own.
-        Crafting recipes come from the Fandom wiki (mostly the older worlds) and the crafting guides at <a href="https://ravenwoodacademy.com/" target="_blank" rel="noreferrer">Ravenwood Academy</a>;
-        recipes change now and then, so check one in game before selling cards for it.
+        Crafting recipes come from <a href="https://wizard404.com/" target="_blank" rel="noreferrer">Wizard404</a>, which reads every recipe from the game’s files
+        (13,388 recipes, downloaded through its public API), plus one from the <a href="https://ravenwoodacademy.com/" target="_blank" rel="noreferrer">Ravenwood Academy</a> guides;
+        a game update can change a recipe, so check one in game before selling cards for it.
       </p>
     </div>
   );
