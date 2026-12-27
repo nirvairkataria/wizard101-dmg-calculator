@@ -35,16 +35,17 @@
     'background:#1d1a2e;color:#eee;border:2px solid #d9b45a;border-radius:10px;font:13px/1.45 system-ui,sans-serif;' +
     'box-shadow:0 6px 24px rgba(0,0,0,.5)';
   box.innerHTML = '<b style="color:#e8c36a">Wizard101 calculator: recipe download</b>' +
-    '<div id="w101-msg" style="margin:6px 0">Starting…</div>' +
+    '<div id="w101-msg" style="margin:6px 0">Starting...</div>' +
     '<div id="w101-bar" style="height:6px;background:#333;border-radius:3px;overflow:hidden"><div style="height:100%;width:0;background:#e8c36a"></div></div>' +
     '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">' +
-    '<button id="w101-pause">Pause</button><button id="w101-dl">Save what’s done so far</button><button id="w101-clear" style="display:none">Delete saved progress</button></div>';
+    '<button id="w101-pause">Pause</button><button id="w101-dl">Save what's done so far</button><button id="w101-clear" style="display:none">Delete saved progress</button></div>';
   document.body.appendChild(box);
   for (const b of box.querySelectorAll('button')) b.style.cssText = 'font:12px system-ui;padding:3px 8px;border-radius:6px;border:1px solid #888;background:#2c2840;color:#eee;cursor:pointer';
+  box.querySelector('#w101-clear').style.display = 'none'; // only once the download is done
   const say = (t) => { box.querySelector('#w101-msg').textContent = t; };
   const bar = (f) => { box.querySelector('#w101-bar > div').style.width = Math.round(f * 100) + '%'; };
   let paused = false;
-  box.querySelector('#w101-pause').onclick = (e) => { paused = true; e.target.disabled = true; say('Pausing… Paste the script again to carry on.'); };
+  box.querySelector('#w101-pause').onclick = (e) => { paused = true; e.target.disabled = true; say('Pausing... Paste the script again to carry on.'); };
 
   // ---- A timer that keeps time in a background tab (browsers slow down timers in hidden tabs) ----
   let sleep;
@@ -94,11 +95,11 @@
       if (r.ok && json) return r.json();
       if (r.status === 429) {
         const wait = (Number(r.headers.get('retry-after')) || 65) + 1;
-        say(`Wizard404 asked to slow down; waiting ${wait} seconds…`);
+        say(`Wizard404 asked to slow down; waiting ${wait} seconds...`);
         await sleep(wait * 1000); continue;
       }
       if (r.status === 403 || !json) throw new Blocked();
-      say(`Request failed (${r.status}); trying again…`);
+      say(`Request failed (${r.status}); trying again...`);
       await sleep(Math.min(300000, 5000 * 2 ** attempt));
     }
     throw new Error('Gave up on ' + url);
@@ -114,7 +115,7 @@
         const r = await getJson(`${BASE}/items?type=recipe&page=${page}&per_page=100`);
         for (const it of r?.data?.items ?? []) ids.push(String(it.templateIdString));
         const p = r?.data?.pagination ?? {};
-        say(`Listing recipes: ${ids.length} of ${p.total ?? '?'}…`);
+        say(`Listing recipes: ${ids.length} of ${p.total ?? '?'}...`);
         bar(p.total ? ids.length / p.total / 50 : 0);
         if (!p.has_next || paused) break;
         await sleep(1500 - (performance.now() - t0));
@@ -148,7 +149,7 @@
       await req('recipes', 'readwrite', (s) => s.put(rec));
       done.add(id);
       const left = Math.round(((ids.length - done.size) * gap) / 60000);
-      say(`${done.size} of ${ids.length} recipes saved · about ${left >= 60 ? Math.floor(left / 60) + ' h ' : ''}${left % 60} min left`);
+      say(`${done.size} of ${ids.length} recipes saved - about ${left >= 60 ? Math.floor(left / 60) + ' h ' : ''}${left % 60} min left`);
       bar(done.size / ids.length);
       await sleep(gap - (performance.now() - t0));
     }
