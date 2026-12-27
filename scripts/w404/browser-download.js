@@ -38,7 +38,7 @@
     '<div id="w101-msg" style="margin:6px 0">Starting...</div>' +
     '<div id="w101-bar" style="height:6px;background:#333;border-radius:3px;overflow:hidden"><div style="height:100%;width:0;background:#e8c36a"></div></div>' +
     '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">' +
-    '<button id="w101-pause">Pause</button><button id="w101-dl">Save what's done so far</button><button id="w101-clear" style="display:none">Delete saved progress</button></div>';
+    '<button id="w101-pause">Pause</button><button id="w101-dl">Save what is done so far</button><button id="w101-clear" style="display:none">Delete saved progress</button></div>';
   document.body.appendChild(box);
   for (const b of box.querySelectorAll('button')) b.style.cssText = 'font:12px system-ui;padding:3px 8px;border-radius:6px;border:1px solid #888;background:#2c2840;color:#eee;cursor:pointer';
   box.querySelector('#w101-clear').style.display = 'none'; // only once the download is done
