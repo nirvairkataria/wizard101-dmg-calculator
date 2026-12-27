@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { CalculatorPage } from './components/CalculatorPage';
 import { PlayerStatsPanel } from './components/PlayerStatsPanel';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -18,6 +18,12 @@ type Tab = 'calc' | 'stats' | 'settings' | 'deck' | 'pets' | 'gear' | 'tc';
 export default function App() {
   const [tab, setTab] = useState<Tab>(() => (localStorage.getItem('w101-tab') as Tab) || 'calc');
   const go = (t: Tab) => { setTab(t); localStorage.setItem('w101-tab', t); };
+  // On a phone the tabs are one row you swipe: keep the open one in view.
+  useEffect(() => {
+    const nav = document.querySelector('.tabs');
+    const on = nav?.querySelector<HTMLElement>('button.on');
+    if (nav && on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+  }, [tab]);
   return (
     <SyncProvider>
     <div className="app">
