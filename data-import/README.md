@@ -5,10 +5,14 @@
 [Wizard404](https://wizard404.com) reads Wizard101's game files and has a public API. Its bot check blocks
 requests from cloud servers, so the download runs on your own PC:
 
+0. Get an API key from Wizard404 (look for an API key page on wizard404.com, or the Authorize button on
+   https://wizard404.com/api/v1/docs). Wizard404 blocks plain scripts without one.
 1. Open PowerShell in the repo folder (in File Explorer, click the address bar, type `powershell`, press Enter).
-2. Run:
+2. Run these in that window. The first asks for your key; it's kept only in that window and sent only
+   to wizard404.com:
 
    ```
+   $env:W404_API_KEY = Read-Host 'Wizard404 API key'
    powershell -ExecutionPolicy Bypass -File .\scripts\w404\Get-W404Recipes.ps1
    ```
 
