@@ -22,6 +22,13 @@ requests from cloud servers, so the download runs on your own PC:
    (Add file > Upload files).
 4. `python3 scripts/gen_tc_recipes.py <fandom cache.json>` builds it into `src/data/tcRecipes.ts`.
 
+### Or in your browser (no key needed)
+
+`scripts/w404/browser-download.js` does the same download from a wizard404.com tab, which passes the bot
+check: open https://wizard404.com, press F12, open Console, paste the whole file, press Enter. A box in the
+corner shows progress (same pace, about 4.5 hours). Leave the tab open; if it stops, paste it again and it
+carries on. It saves `w404_recipes.jsonl` to your Downloads when done: move it here and push or upload it.
+
 ## Central wiki exports
 
 `scripts/central_recipes.ts` reads MediaWiki `Special:Export` files of Wizard101 Central recipe pages put
