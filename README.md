@@ -116,7 +116,7 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     (percentages: raw − 99, flat stats: raw + 1). `scripts/gen_gear_db.py` rebuilds `src/data/gearDb.ts` from
     its `gear_database.json`. The project has no license yet; the list will be removed if its author asks.
 * **Treasure Cards**: count the Treasure Cards each character holds. The tab shows the character you're playing
-  as. Search about 660 Treasure Cards and their variants (spellement tiers such as "Fire Elf (Tier 2b)", damage
+  as. Search about 710 Treasure Cards and their variants (spellement tiers such as "Fire Elf (Tier 2b)", damage
   versions, pack versions, school versions such as "Mutate Kraken (Sun)"), plus the app's spell list. Each card
   shows its school, pips and, where the app knows the spell, what it does. Use **−/+** to count cards used and
   found, add a note, filter by school, or **Paste a list** ("Colossal x5", "3 Feint"). Add **your own card** for
@@ -131,8 +131,8 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     dispels, Mutates) and pack/Bazaar cards such as Aegis, Indemnity, Epic and Mass Feint. Add a card there and
     run the script to put it in the list for everyone. Other vendor or pack cards may still be missing: add
     them as your own.
-  * **Crafting**: each card shows which crafting recipes take it and how many (e.g. Sunbird: 22 recipes, up to
-    6 in one), with a keep/sell note against how many you hold ("A recipe takes 10: you have 3, 7 short").
+  * **Crafting**: each card shows which crafting recipes take it and how many (e.g. Sunbird: 41 recipes, up to
+    20 in one), with a keep/sell note against how many you hold ("A recipe takes 10: you have 3, 7 short").
     Every card also links to its **Recipe Usage** section on the Wizard101 Central wiki (**Central ↗**),
     which lists every recipe that takes it. Click the button for the list with links to the sources, add recipes you know that are missing, filter to
     **Used in crafting**, or sort by **Most needed for crafting**. About 3,300 recipe uses of 323 cards:
@@ -166,6 +166,7 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     origin.
 
 See [`docs/MECHANICS.md`](docs/MECHANICS.md) for the rules the calculator uses and how confident we are in each.
+Developers and coding agents: start with [`HANDOFF.md`](HANDOFF.md).
 
 ## Development
 

@@ -20,7 +20,7 @@ requests from cloud servers, so the download runs on your own PC:
    e.g. overnight. You can stop it any time and run it again: it carries on where it stopped.
 3. It writes `data-import/w404_recipes.jsonl` (a few MB). Commit and push it, or upload it here on GitHub
    (Add file > Upload files).
-4. `python3 scripts/gen_tc_recipes.py <fandom cache.json>` builds it into `src/data/tcRecipes.ts`.
+4. `python3 scripts/gen_tc_recipes.py` builds it into `src/data/tcRecipes.ts`.
 
 ### Or in your browser (no key needed)
 
