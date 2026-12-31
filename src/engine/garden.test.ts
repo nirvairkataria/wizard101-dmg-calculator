@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PLANTS } from '../data/plants';
-import { addPlants, buildPlantCatalog, fixGarden, fixPlantDefs, gardenSummary, movePlants, nextStage, sinceText, updatePlant, type GardenPlant } from './garden';
+import {
+  addPlants, buildPlantCatalog, fixGarden, fixPlantDefs, formatDuration, gardenSummary, likesFactor, movePlants, nextStage, parseDuration, plantTimer, sinceText,
+  stageHours, updatePlant, visitHouse, visitPlan, type GardenPlant,
+} from './garden';
 
 describe('plant list', () => {
   const catalog = buildPlantCatalog(PLANTS);
@@ -82,7 +85,64 @@ describe('a garden', () => {
     expect(g[0]).toMatchObject({ type: 'Key Limes', count: 4, stage: 'seedling', since: 5 });
     expect(fixGarden('nope')).toEqual([]);
     expect(fixPlantDefs([{ name: ' Fern ', size: 'huge', rank: '3', likes: ['Pixie', 4, ' '] }, { name: '' }])).toEqual([
-      { name: 'Fern', size: undefined, rank: 3, likes: ['Pixie'], note: undefined, source: undefined, kind: 'custom' },
+      { name: 'Fern', size: undefined, rank: 3, likes: ['Pixie'], note: undefined, source: undefined, times: undefined, harvest: undefined, timesSource: undefined, kind: 'custom' },
     ]);
+    expect(fixPlantDefs([{ name: 'Fern', times: [5, 'x', 30], harvest: 7 }])[0]).toMatchObject({ times: [5, undefined, 30], harvest: 7 });
+    expect(fixGarden([{ type: 'A', count: 1, likes: 3, midVisited: true }])[0]).toMatchObject({ likes: 3, midVisited: true });
+  });
+});
+
+describe('stage times and visits', () => {
+  const H = 3_600_000;
+  const catalog = buildPlantCatalog(PLANTS);
+  const defOf = (t: string) => catalog.find((p) => p.name.toLowerCase() === t.toLowerCase());
+  const cp = defOf('Couch Potatoes')!;
+  it('reads and writes durations', () => {
+    expect(['5h', '11.5h', '3.5d', '2d 21h', '4h20m', '45m', '7', '', 'soon'].map(parseDuration)).toEqual([5, 11.5, 84, 69, 4 + 20 / 60, 0.75, 7, undefined, undefined]);
+    expect([84, 69, 4 + 20 / 60, 0.75, 5].map(formatDuration)).toEqual(['3d 12h', '2d 21h', '4h 20m', '45m', '5h']);
+  });
+  it('has the players’ stage times, slower with fewer likes', () => {
+    expect(cp.times).toEqual([5, 11.5, 84]);
+    expect(cp.harvest).toBe(14.5);
+    expect(defOf('Evil Magma Peas')!.times![2]).toBe(69);
+    expect(defOf('King Parsley')!.times).toEqual([undefined, undefined, 189]);
+    expect(stageHours(cp, 'seedling')).toBe(5);
+    expect(stageHours(cp, 'seedling', 6)).toBe(5);
+    // no likes: 80% slower than with all of them
+    expect(stageHours(cp, 'seedling', 0)).toBeCloseTo(9);
+    expect(likesFactor(cp, 3)).toBeCloseTo(1.8 / 1.4);
+    expect(stageHours(cp, 'elder')).toBeUndefined();
+    expect(stageHours(defOf('King Parsley'), 'young')).toBeUndefined();
+  });
+  it('says when plants are ready and when to visit', () => {
+    const t0 = 1_000_000_000_000;
+    const [p] = addPlants([], { type: 'Couch Potatoes', count: 4, stage: 'seedling', house: 'Barn' }, t0);
+    expect(plantTimer(p, cp, t0 + H)).toMatchObject({ status: 'growing', readyAt: t0 + 5 * H });
+    expect(plantTimer(p, cp, t0 + 5 * H).status).toBe('ready');
+    expect(plantTimer({ ...p, stage: 'elder' }, cp).status).toBe('done');
+    expect(plantTimer({ ...p, stage: 'wilting' }, cp).status).toBe('tend');
+    expect(plantTimer({ ...p, type: 'Angel Oak' }, defOf('Angel Oak')).status).toBe('unknown');
+    // King Parsley's 7d 21h mature stage needs a visit half way
+    const kp: GardenPlant = { ...p, type: 'King Parsley', stage: 'mature' };
+    expect(plantTimer(kp, defOf('King Parsley'), t0 + 24 * H)).toMatchObject({ status: 'growing', nextVisit: t0 + 94.5 * H });
+    expect(plantTimer(kp, defOf('King Parsley'), t0 + 100 * H).status).toBe('midway');
+    expect(plantTimer({ ...kp, midVisited: true }, defOf('King Parsley'), t0 + 100 * H)).toMatchObject({ status: 'growing', nextVisit: t0 + 189 * H });
+  });
+  it('plans visits per house, and a visit grows what’s ready', () => {
+    const t0 = 1_000_000_000_000;
+    let g = addPlants([], { type: 'Couch Potatoes', count: 4, stage: 'seedling', house: 'Barn' }, t0);
+    g = addPlants(g, { type: 'Couch Potatoes', count: 2, stage: 'young', house: 'Barn' }, t0);
+    g = addPlants(g, { type: 'Evil Magma Peas', count: 3, stage: 'seedling', house: 'Dorm' }, t0);
+    g = addPlants(g, { type: 'Angel Oak', count: 1, stage: 'young', house: 'Dorm' }, t0);
+    const plan = visitPlan(g, defOf, t0 + 2 * H);
+    expect(plan.map((h) => [h.house, h.due.length, h.next])).toEqual([['Dorm', 0, t0 + 4.3333 * H], ['Barn', 0, t0 + 5 * H]]);
+    expect(plan[0].unknown).toBe(1);
+    const later = visitPlan(g, defOf, t0 + 6 * H);
+    expect(later.map((h) => [h.house, h.due.length])).toEqual([['Barn', 1], ['Dorm', 1]]);
+    // visiting the barn: the seedlings become young (joining the young row), their timer starts now
+    g = visitHouse(g, 'barn', defOf, t0 + 6 * H);
+    const barn = g.filter((p) => p.house === 'Barn');
+    expect(barn.map((p) => [p.stage, p.count, p.since])).toEqual([['young', 6, t0 + 6 * H]]);
+    expect(g.find((p) => p.type === 'Evil Magma Peas')!.stage).toBe('seedling');
   });
 });

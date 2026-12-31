@@ -1,8 +1,7 @@
 [
- {"name": "Couch Potatoes", "size": "large", "likes": ["King Parsley", "Litter", "Pixie", "Sandwich Station", "Tropical Garden Gnome", "Ultra King Parsley"],
-  "note": "A popular large-plot plant, grown for Mega Snacks", "source": "https://ravenwoodacademy.com/superstacking-large-plants/"},
- {"name": "Trumpet Vine", "size": "medium", "likes": ["Deadly Helephant Ears", "Decorative Gong", "Gong of the Oni", "Helephant Ears", "King Parsley", "Pixie", "Tropical Garden Gnome", "Ultra Helephant Ears"],
-  "source": "https://ravenwoodacademy.com/superstacking-medium-plants/"},
- {"name": "Key Limes", "rank": 1, "likes": ["Tropical Garden Gnome", "Water-Mole Statue"],
-  "note": "A good first seed: 3,000 gardening XP at Elder, and drops gold and Shocked Keys", "source": "https://ravenwoodacademy.com/gardening-101/"}
+ {"name": "Couch Potatoes", "size": "large", "likes": ["King Parsley", "Litter", "Pixie", "Sandwich Station", "Tropical Garden Gnome", "Ultra King Parsley"], "note": "A popular large-plot plant, grown for Mega Snacks", "source": "https://ravenwoodacademy.com/superstacking-large-plants/", "times": [5, 11.5, 84], "harvest": 14.5, "timesSource": "https://www.wizard101.com/forum/housing-gardening/plant-growth-while-offline-8ad6a42462d7cf7501631257e5442a7b"},
+ {"name": "Trumpet Vine", "size": "medium", "likes": ["Deadly Helephant Ears", "Decorative Gong", "Gong of the Oni", "Helephant Ears", "King Parsley", "Pixie", "Tropical Garden Gnome", "Ultra Helephant Ears"], "source": "https://ravenwoodacademy.com/superstacking-medium-plants/"},
+ {"name": "Key Limes", "rank": 1, "likes": ["Tropical Garden Gnome", "Water-Mole Statue"], "note": "A good first seed: 3,000 gardening XP at Elder, and drops gold and Shocked Keys", "source": "https://ravenwoodacademy.com/gardening-101/"},
+ {"name": "Evil Magma Peas", "times": [4.3333, 9.3333, 69], "harvest": 7.5, "timesSource": "https://www.wizard101.com/forum/housing-gardening/plant-growth-while-offline-8ad6a42462d7cf7501631257e5442a7b"},
+ {"name": "King Parsley", "times": [null, null, 189], "timesSource": "https://www.wizard101.com/forum/housing-gardening/when-do-plants-wilt-8ad6a42662d7cf6101631de4edab103f"}
 ]

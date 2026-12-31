@@ -158,6 +158,16 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
   row. **Grew ▶** moves a row to the next stage (**Some** moves only part of it), and each row shows how long it's been
   at its stage. Filter by stage or house, add notes, and open a plant for its likes and a link to look it up on Central.
   The tab shows the character you're playing as, and is saved with your data and backups.
+  * **When to visit**: plants only move to the next stage when you visit the house they're in (inside and outside count
+    separately), and the next stage's timer starts at that visit. From each plant's stage times and how many of its likes
+    are in place, the tab lists each house as **Visit now** or its next visit time, and **I visited** grows everything
+    that was ready there. A Mature → Elder stage longer than 4 days gets a reminder to visit half way (players report the
+    plant goes back to the start of the stage otherwise). Wilting and dead plants are flagged to tend.
+  * Stage times measured by players with all likes (official Wizard101 forums) are built in for Couch Potatoes
+    (5h, 11.5h, 3.5d), Evil Magma Peas (4h 20m, 9h 20m, 2d 21h) and King Parsley (Mature → Elder 7d 21h); add any
+    other plant's times in its details. With fewer likes, the app takes Central's figure that all of a plant's likes
+    together make it about 80% faster and splits it evenly between them (time = all-likes time × 1.8 ÷ (1 + 0.8 × likes in
+    place ÷ likes)). How likes really add up isn't published, so those times are estimates.
   * The list is 100 plants: every seed on the creature drop lists of the
     [Wizard101 Central wiki](https://wiki.wizard101central.com/) (as cached by
     [wizard101-companion](https://github.com/Cochonnes/wizard101-companion)), plus the Moon seeds made by crafting

@@ -341,6 +341,13 @@ When you change engine behaviour:
   * Stages: Seedling → Young → Mature → Elder, plus Wilting (tended → Young) and Dead (no automatic next stage).
   * `customPlants` holds the user's own plants and details added to listed plants (matched by name, case-insensitive).
   * Growth times and full likes aren't known for most plants (section 7.8), so the UI links each plant to a Central search.
+  * **Visits.** Plants only advance when the owner visits the area they're planted in, and the next stage's timer starts at that
+    visit (official forum threads; one poster disagreed). So `since` is "the visit that started this stage", and `plantTimer`
+    gives ready / growing / midway / tend / unknown / done. `visitPlan` groups rows by house (soonest first), and `visitHouse`
+    (the **I visited** button, action `gardenVisit`) moves ready rows to the next stage with `since = now` and marks halfway visits.
+  * **Times.** `PlantDef.times` are hours per stage *with all likes*. `likesFactor` = 1.8 / (1 + 0.8 × likesInPlace / totalLikes),
+    from Central's "all likes ≈ 80% faster" (quoted on the forums). The even split per like is an assumption. Stages over 96 h
+    (`MIDWAY_AFTER_HOURS`) get a halfway visit (the exact cutoff isn't known).
 
 ---
 
@@ -438,6 +445,9 @@ their own folder outside the repo, and pass their paths as arguments.
   * Seeds made by crafting recipes in `data-import/w404_recipes.jsonl` (the 10 Moon seeds).
   * `scripts/plants_extra.json`: hand-checked details from Ravenwood guides. Only 3 plants so far: Couch Potatoes (large, 6 likes),
     Trumpet Vine (medium, 8 likes), Key Limes (rank 1, 2 likes).
+* **Stage times** in `plants_extra.json` (`times`, `harvest`, `timesSource`) come from Victoria FireHeart's posts on the official
+  forums (plant-growth-while-offline and when-do-plants-wilt threads), measured with all likes. The forums open through the
+  web-fetch tool, not from the sandbox shell.
 * **Gaps.** No reachable source lists every plant's soil size, rank, growth times or likes. Central has them but blocks scripts;
   Fandom has no plant pages; Wizard404 likely has seeds (recipes show `makes_sub: "seed"`) but blocks cloud requests. A browser
   download like the recipe one could fill this in, once the item type and fields for seeds are known.

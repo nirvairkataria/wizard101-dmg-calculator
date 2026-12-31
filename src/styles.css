@@ -671,6 +671,18 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
 .garden-table .garden-house { width: 130px; }
 .garden-table tr.stage-wilting td, .garden-table tr.stage-dead td { color: #e0a090; }
 .garden-details p { margin: 4px 0; }
+.garden-visits { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; background: rgba(111,191,90,.05); }
+.garden-visits h3 { margin: 0 0 4px; font-size: 14px; color: var(--gold); }
+.garden-visits ul { margin: 0; padding-left: 0; list-style: none; }
+.garden-visits li { margin: 4px 0; }
+.garden-visits li.due { color: var(--text); }
+.garden-due { display: inline-block; background: #6fbf5a; color: #10200c; font-weight: 700; font-size: 11px; padding: 0 6px; border-radius: 8px; }
+.garden-timer { color: var(--muted); white-space: normal; }
+.garden-timer.due { color: #8fe07a; font-weight: 600; }
+.garden-timer.bad { color: #e0a090; }
+.garden-timer.muted { font-style: italic; }
+.garden-likes select { font-size: 11px; padding: 0 4px; margin-left: 2px; }
+.garden-form input.bad { border-color: #e0705a; }
 .link-button { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; font: inherit; }
 
 /* ---------- Phones and small tablets ---------- */
