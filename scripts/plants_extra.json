@@ -1,0 +1,8 @@
+[
+ {"name": "Couch Potatoes", "size": "large", "likes": ["King Parsley", "Litter", "Pixie", "Sandwich Station", "Tropical Garden Gnome", "Ultra King Parsley"],
+  "note": "A popular large-plot plant, grown for Mega Snacks", "source": "https://ravenwoodacademy.com/superstacking-large-plants/"},
+ {"name": "Trumpet Vine", "size": "medium", "likes": ["Deadly Helephant Ears", "Decorative Gong", "Gong of the Oni", "Helephant Ears", "King Parsley", "Pixie", "Tropical Garden Gnome", "Ultra Helephant Ears"],
+  "source": "https://ravenwoodacademy.com/superstacking-medium-plants/"},
+ {"name": "Key Limes", "rank": 1, "likes": ["Tropical Garden Gnome", "Water-Mole Statue"],
+  "note": "A good first seed: 3,000 gardening XP at Elder, and drops gold and Shocked Keys", "source": "https://ravenwoodacademy.com/gardening-101/"}
+]

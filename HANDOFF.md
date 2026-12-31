@@ -127,6 +127,7 @@ phones, so they couldn't see it.
 | `gearDb.ts` | Decodes the compact `GEAR_DB` string into searchable gear |
 | `folders.ts` | Tag-like folders shared by Pets and Gear (an item can be in several) |
 | `treasureCards.ts` | Treasure Card catalog (`buildCatalog` merges generated rows + spell list + custom cards), holdings, paste-list parser |
+| `garden.ts` | Gardening: stages (`STAGE_INFO`, `nextStage`), plant catalog (`buildPlantCatalog` lays the user's plants and details over the generated list), `addPlants` (joins same plant + stage + house), `movePlants` (all or some to another stage), `fixGarden`, `fixPlantDefs` |
 | `tcRecipes.ts` | Recipe rows → `TcRecipeUse[]`, `recipeIndex`, `craftingSummary`, `keepAdvice`, `mergeRecipes`; expands `w404:<id>` sources to `https://wizard404.com/recipes/<id>` |
 | `centralImport.ts` | Parses a MediaWiki export (XML) of Central recipe pages into recipe uses |
 
@@ -146,6 +147,7 @@ phones, so they couldn't see it.
 | `petTypes.ts`, `petTypeList.ts` | from wiz-hatch | ~1,390 pet types |
 | `treasureCards.ts` | **generated** by `scripts/gen_tc_db.py` | 709 cards/variants, pipe-separated rows in one string |
 | `tcRecipes.ts` | **generated** by `scripts/gen_tc_recipes.py` | 3,319 recipe uses across 323 cards, ~240 KB |
+| `plants.ts` | **generated** by `scripts/gen_plants.py` | 100 plants: name, drop count, soil size, rank, likes, note, source |
 | `gearDb.ts` | **generated** by `scripts/gen_gear_db.py` | ~46,000 gear pieces, ~2.5 MB, compact encoding |
 
 **Never edit the generated files by hand.** Change the script or its JSON inputs, then rerun it.
@@ -157,7 +159,7 @@ weigh down the calculator's first load.
 
 | File | localStorage key | Holds |
 |---|---|---|
-| `store.tsx` | `w101-dmg-calc:v1` | `AppState`: player stats, characters, foes, battle, settings, custom spells, saved enemies, buff/spell presets, decks, Treasure Card inventory/custom cards/custom and imported recipes |
+| `store.tsx` | `w101-dmg-calc:v1` | `AppState`: player stats, characters, foes, battle, settings, custom spells, saved enemies, buff/spell presets, decks, Treasure Card inventory/custom cards/custom and imported recipes, gardens (per character) and your own plant details |
 | `pets.tsx` | `w101-pets:v1` | `PetData`: pets, folders, custom talents, talent notes, custom types, remembered item cards per type |
 | `gear.tsx` | `w101-gear:v1` | `GearData`: gear items, folders |
 
@@ -181,6 +183,7 @@ Other keys: `w101-tab` (open tab), `w101-pet-folder` and `w101-gear-folder` (ope
 * **Pets tab:** `pets/PetsPage` (table, filters, bulk actions), `pets/PetEditor` (modal), `pets/TalentGuide`, `pets/Folders`, `pets/petBits`.
 * **Gear tab:** `gear/GearPage` and `gear/GearEditor` (modal). The editor's search runs over `GEAR_DB`.
 * **Treasure Cards tab:** `tc/TreasureCardsPage`, a single file containing the search/add box, custom card form, paste list, recipe import, table, recipe panel and keep/sell advice.
+* **Gardening tab:** `garden/GardenPage`: add row (count, stage, house, plant search), stage guide, table, plant details and the details form.
 * **Shared pieces:**
   * `SearchSelect` is the searchable dropdown used everywhere. It closes on a mousedown outside itself, and takes `leadOptions`, `extraOptions`, `renderOption` and `limit`.
   * `Icon` renders a bundled PNG, with a glyph fallback.
@@ -333,6 +336,12 @@ When you change engine behaviour:
   * Exact variant matching: "Fire Elf (Tier 2b)" doesn't count recipes that take plain "Fire Elf". See `usesOf` in `TreasureCardsPage.tsx`.
   * Users can add recipes they know (`customTcRecipes`) or import a Central XML export (`importedTcRecipes`).
 
+* **Gardening.**
+  * Per character: `gardens[characterId]` is a list of rows `{ type, count, stage, house, note, since }`. `since` is when the row reached its stage.
+  * Stages: Seedling → Young → Mature → Elder, plus Wilting (tended → Young) and Dead (no automatic next stage).
+  * `customPlants` holds the user's own plants and details added to listed plants (matched by name, case-insensitive).
+  * Growth times and full likes aren't known for most plants (section 7.8), so the UI links each plant to a Central search.
+
 ---
 
 ## 7. Data pipelines (how to regenerate each dataset)
@@ -421,6 +430,18 @@ their own folder outside the repo, and pass their paths as arguments.
 * Central's export page is blocked by its firewall, even for the owner's own browser, so this only exists for an export
   obtained some other way.
 * The in-app "Import a recipe file" button uses the same parser.
+
+### 7.8 Plants: `src/data/plants.ts`
+
+* **Source.**
+  * Every seed in the `| seeds =` field of creature infoboxes in the wizard101-companion Central cache (90 seeds, with drop counts).
+  * Seeds made by crafting recipes in `data-import/w404_recipes.jsonl` (the 10 Moon seeds).
+  * `scripts/plants_extra.json`: hand-checked details from Ravenwood guides. Only 3 plants so far: Couch Potatoes (large, 6 likes),
+    Trumpet Vine (medium, 8 likes), Key Limes (rank 1, 2 likes).
+* **Gaps.** No reachable source lists every plant's soil size, rank, growth times or likes. Central has them but blocks scripts;
+  Fandom has no plant pages; Wizard404 likely has seeds (recipes show `makes_sub: "seed"`) but blocks cloud requests. A browser
+  download like the recipe one could fill this in, once the item type and fields for seeds are known.
+* **Run:** `python3 -I scripts/gen_plants.py /path/to/wizard101-companion`.
 
 ---
 

@@ -153,6 +153,19 @@ published as a website, or wrapped as a desktop app later (Tauri or Electron).
     you got some other way. Imported recipes are saved with your data; **Remove imported recipes** clears them.
   * To build an export into the app for everyone, put the file in `data-import/` (see its README) and run
     `scripts/central_recipes.ts`.
+* **Gardening**: what each character is growing. Pick how many plants, their stage (Seedling, Young, Mature, Elder,
+  or Wilting and Dead) and which house, then search for the plant. Plants of the same type, stage and house join one
+  row. **Grew ▶** moves a row to the next stage (**Some** moves only part of it), and each row shows how long it's been
+  at its stage. Filter by stage or house, add notes, and open a plant for its likes and a link to look it up on Central.
+  The tab shows the character you're playing as, and is saved with your data and backups.
+  * The list is 100 plants: every seed on the creature drop lists of the
+    [Wizard101 Central wiki](https://wiki.wizard101central.com/) (as cached by
+    [wizard101-companion](https://github.com/Cochonnes/wizard101-companion)), plus the Moon seeds made by crafting
+    recipes (from Wizard404). The stages and tips come from [Ravenwood Academy](https://ravenwoodacademy.com/gardening-101/),
+    which also gives the soil size, rank or likes of a few plants (`scripts/plants_extra.json`). No open source lists
+    every plant's details, so **Add details** lets you fill in a plant's soil size, rank, likes and a note, kept for
+    all your characters; any name not in the list can be added as your own plant.
+    `python3 scripts/gen_plants.py <wizard101-companion checkout>` rebuilds `src/data/plants.ts`.
 * **Backup & sync** (Settings & backup tab): one backup file with everything (characters, decks, spells,
   enemies, presets, pets and gear), or **Google Drive sync** to use the same data on several PCs. Sync keeps a
   file in the app's own hidden folder in your Drive (it can't see your other files), saves a few seconds after

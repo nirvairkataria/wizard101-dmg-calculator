@@ -12,8 +12,9 @@ import { SyncProvider } from './sync/SyncProvider';
 const PetsPage = lazy(() => import('./components/pets/PetsPage'));
 const GearPage = lazy(() => import('./components/gear/GearPage'));
 const TreasureCardsPage = lazy(() => import('./components/tc/TreasureCardsPage'));
+const GardenPage = lazy(() => import('./components/garden/GardenPage'));
 
-type Tab = 'calc' | 'stats' | 'settings' | 'deck' | 'pets' | 'gear' | 'tc';
+type Tab = 'calc' | 'stats' | 'settings' | 'deck' | 'pets' | 'gear' | 'tc' | 'garden';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(() => (localStorage.getItem('w101-tab') as Tab) || 'calc');
@@ -41,6 +42,7 @@ export default function App() {
           <button className={tab === 'pets' ? 'on' : ''} onClick={() => go('pets')}>Pets</button>
           <button className={tab === 'gear' ? 'on' : ''} onClick={() => go('gear')}>Gear</button>
           <button className={tab === 'tc' ? 'on' : ''} onClick={() => go('tc')}>Treasure Cards</button>
+          <button className={tab === 'garden' ? 'on' : ''} onClick={() => go('garden')}>Gardening</button>
         </nav>
       </header>
       <main>
@@ -51,6 +53,7 @@ export default function App() {
         {tab === 'pets' && <Suspense fallback={<p className="hint">Loading pets…</p>}><PetsPage /></Suspense>}
         {tab === 'gear' && <Suspense fallback={<p className="hint">Loading gear…</p>}><GearPage /></Suspense>}
         {tab === 'tc' && <Suspense fallback={<p className="hint">Loading Treasure Cards…</p>}><TreasureCardsPage /></Suspense>}
+        {tab === 'garden' && <Suspense fallback={<p className="hint">Loading Gardening…</p>}><GardenPage /></Suspense>}
       </main>
       <footer className="app-footer">
         Unofficial fan-made tool, not affiliated with KingsIsle Entertainment. Wizard101 and its icons are trademarks of KingsIsle. Spell values are editable defaults, so check them against the game.

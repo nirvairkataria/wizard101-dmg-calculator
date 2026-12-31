@@ -9,6 +9,7 @@ import { SPELLS } from '../data/spells';
 import { BUFF_BY_ID } from '../data/buffs';
 import { addCards, fixHoldings, setCount, type TcDef, type TcHolding } from '../engine/treasureCards';
 import { fixImportedRecipes, fixRecipeUses, mergeRecipes, type TcRecipeUse } from '../engine/tcRecipes';
+import { addPlants, fixGarden, fixPlantDefs, movePlants, updatePlant, type GardenPlant, type PlantDef, type Stage } from '../engine/garden';
 import type { BuffInstance, BuffPreset, EnemyStats, Foe, GambitDef, PlayerStats, SavedEnemy, School, Settings, SpellDef, SpellPreset, SpellPresetEffect } from '../engine/types';
 
 /** Editable copy of the selected spell (all numbers can be overridden by the user). */
@@ -65,6 +66,10 @@ export interface AppState {
   customTcRecipes: TcRecipeUse[];
   /** Recipes read from a Wizard101 Central wiki export (Treasure Cards tab, Import recipes). */
   importedTcRecipes: TcRecipeUse[];
+  /** Plants each character is growing (by character id). */
+  gardens: Record<string, GardenPlant[]>;
+  /** Your own plants, and details you added to plants in the list (matched by name). */
+  customPlants: PlantDef[];
   /** Deck loadouts (Deck builder tab). */
   decks: DeckLoadout[];
   /** The loadout shown in the Deck builder. */
@@ -114,6 +119,13 @@ export type Action =
   | { type: 'deleteTcRecipe'; id: string }
   | { type: 'importTcRecipes'; uses: TcRecipeUse[] }
   | { type: 'clearImportedTcRecipes' }
+  | { type: 'gardenAdd'; character: string; plant: { type: string; count: number; stage: Stage; house?: string; note?: string } }
+  /** Move n plants of a row to another stage. */
+  | { type: 'gardenMove'; character: string; id: string; n: number; stage: Stage }
+  | { type: 'gardenUpdate'; character: string; id: string; patch: { count?: number; house?: string; note?: string; type?: string } }
+  | { type: 'gardenClear'; character: string }
+  | { type: 'savePlant'; plant: PlantDef }
+  | { type: 'deletePlant'; name: string }
   /** Several DoTs/HoTs by hand at once (one Undo step). */
   | { type: 'addEffects'; effects: { kind: 'dot' | 'hot'; on: 'you' | 'enemy'; name: string; school: School; perTick: number; rounds: number }[] }
   | { type: 'updateBuff'; buff: BuffInstance }
@@ -161,7 +173,7 @@ export function load(): AppState {
   const me = newCharacter();
   const base: AppState = {
     player: me.stats, characters: [me], activeCharacter: me.id, foes: [first], aoeSkip: [], settings: defaultSettings(), battle: { ...emptyBattle(), focus: first.uid },
-    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], spellPresets: [], tcInventory: {}, customTcs: [], customTcRecipes: [], importedTcRecipes: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false, deckStats: true,
+    history: [], draft: null, customSpells: [], savedEnemies: [], buffPresets: [], spellPresets: [], tcInventory: {}, customTcs: [], customTcRecipes: [], importedTcRecipes: [], gardens: {}, customPlants: [], decks: [], activeDeck: null, deckInUse: null, deckLive: false, deckStats: true,
   };
   try {
     const raw = localStorage.getItem(KEY);
@@ -184,6 +196,10 @@ export function load(): AppState {
       customTcs: Array.isArray(saved.customTcs) ? saved.customTcs.filter((c: Partial<TcDef>) => c && typeof c.key === 'string' && typeof c.name === 'string').map((c: TcDef) => ({ ...c, kind: 'custom' as const })) : [],
       customTcRecipes: fixRecipeUses(saved.customTcRecipes),
       importedTcRecipes: fixImportedRecipes(saved.importedTcRecipes),
+      gardens: saved.gardens && typeof saved.gardens === 'object'
+        ? Object.fromEntries(Object.entries(saved.gardens as Record<string, unknown>).map(([c, l]) => [c, fixGarden(l)]).filter(([, l]) => (l as GardenPlant[]).length))
+        : {},
+      customPlants: fixPlantDefs(saved.customPlants),
       spellPresets: Array.isArray(saved.spellPresets) ? saved.spellPresets.filter((p: Partial<SpellPreset>) => p && typeof p.id === 'string' && Array.isArray(p.buffs)).map((p: SpellPreset) => ({ ...p, effects: Array.isArray(p.effects) ? p.effects : [] })) : [],
       decks: Array.isArray(saved.decks) ? saved.decks.map(fixLoadout) : [],
       player: { ...base.player, ...saved.player, schools: { ...base.player.schools, ...saved.player?.schools } },
@@ -400,6 +416,19 @@ function reduce(s: AppState, a: Action): AppState {
       if (a.note !== undefined) list = list.map((h) => (h.key === a.key ? { ...h, note: a.note || undefined } : h));
       return { ...s, tcInventory: { ...s.tcInventory, [a.character]: list } };
     }
+    case 'gardenAdd': return { ...s, gardens: { ...s.gardens, [a.character]: addPlants(s.gardens[a.character] ?? [], a.plant) } };
+    case 'gardenMove': return { ...s, gardens: { ...s.gardens, [a.character]: movePlants(s.gardens[a.character] ?? [], a.id, a.n, a.stage) } };
+    case 'gardenUpdate': return { ...s, gardens: { ...s.gardens, [a.character]: updatePlant(s.gardens[a.character] ?? [], a.id, a.patch) } };
+    case 'gardenClear': {
+      const { [a.character]: _gone, ...rest } = s.gardens;
+      void _gone;
+      return { ...s, gardens: rest };
+    }
+    case 'savePlant': {
+      const k = a.plant.name.trim().toLowerCase();
+      return { ...s, customPlants: [...s.customPlants.filter((p) => p.name.toLowerCase() !== k), { ...a.plant, name: a.plant.name.trim(), kind: 'custom' as const }].sort((x, y) => x.name.localeCompare(y.name)) };
+    }
+    case 'deletePlant': return { ...s, customPlants: s.customPlants.filter((p) => p.name.toLowerCase() !== a.name.toLowerCase()) };
     case 'tcClear': {
       const { [a.character]: _gone, ...rest } = s.tcInventory;
       void _gone;

@@ -654,6 +654,25 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
 .tc-import-sample { margin: 4px 0; padding-left: 18px; }
 .tc-craft .tc-central { display: inline-block; margin-top: 2px; }
 
+/* Gardening */
+.garden-page { display: flex; flex-direction: column; gap: 14px; }
+.garden-add { align-items: center; margin-top: 6px; }
+.garden-add .grow { min-width: 260px; }
+.garden-guide { margin-top: 10px; }
+.garden-guide summary { cursor: pointer; color: var(--gold); font-size: 13px; }
+.garden-guide ul { margin: 6px 0; padding-left: 18px; }
+.garden-stages { list-style: none; padding-left: 0 !important; }
+.garden-stages li { margin: 3px 0; }
+.garden-stage-icon { font-size: 18px; text-align: center; }
+.garden-form { border: 1px dashed var(--line); border-radius: 8px; padding: 10px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.garden-form textarea, .garden-form .field input:not([type=number]) { width: 100%; font: inherit; }
+.garden-table td.garden-stage { white-space: nowrap; }
+.garden-table td.garden-stage > * { vertical-align: middle; margin-right: 4px; }
+.garden-table .garden-house { width: 130px; }
+.garden-table tr.stage-wilting td, .garden-table tr.stage-dead td { color: #e0a090; }
+.garden-details p { margin: 4px 0; }
+.link-button { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; font: inherit; }
+
 /* ---------- Phones and small tablets ---------- */
 @media (max-width: 640px) {
   .app { padding: 8px 8px 20px; }
@@ -702,4 +721,12 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
   .tc-table tr.tc-recipe-row td:first-child { display: none; }
   .tc-recipes { padding: 8px; }
   .tc-recipe-add input { width: 100% !important; }
+  .garden-add .grow { flex: 1 1 100%; min-width: 0; }
+  .garden-table tr { grid-template-areas: 'icon name x' 'icon count count' 'icon stage stage' 'icon house house' 'icon note note'; grid-template-columns: 26px minmax(0, 1fr) auto; }
+  .garden-table td:nth-child(3) { grid-area: count; }
+  .garden-table td:nth-child(4) { grid-area: stage; text-align: left; white-space: normal; }
+  .garden-table td:nth-child(5) { grid-area: house; }
+  .garden-table td:nth-child(6) { grid-area: note; }
+  .garden-table td:nth-child(7) { grid-area: x; }
+  .garden-table .garden-house { width: 100%; }
 }
